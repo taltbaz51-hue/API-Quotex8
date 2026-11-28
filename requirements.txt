@@ -1,7 +1,2 @@
-# Starter dependencies for a Flask app deployed on Render.
-# The exact list may need additions based on your project's imports.
-Flask
-gunicorn
-requests
-python-dotenv
-websocket-client
+Flask>=3.0,<4.0
+gunicorn>=22.0,<24.0
