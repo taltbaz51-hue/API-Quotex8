@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Oscar MF AI — Algorithmic Trading Client Interface for GitHub Pages">
+  <meta name="description" content="شبل التداول — نظام التداول الذكي">
   <meta name="theme-color" content="#030304">
-  <title>Oscar MF AI — أوسكار إم إف</title>
+  <title>شبل التداول</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script>
     globalThis.tailwind = globalThis.tailwind || {};
@@ -24,7 +24,7 @@
             'profit-green': '#16E69A',
             'loss-red': '#FF4D6A',
             'lux-text': '#FAF5E8',
-            'lux-muted': '#B5A684'
+            'lux-muted': '#9A8E74'
           },
           fontFamily: {
             'display': ['"IBM Plex Sans Arabic"', 'sans-serif'],
@@ -43,234 +43,139 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>
-    @property --ribbon-angle {
-      syntax: "<angle>";
-      initial-value: 0deg;
-      inherits: false;
-    }
-
-    .material-symbols-outlined {
-      display: inline-block;
-      width: 1em;
-      height: 1em;
-      line-height: 1 !important;
-      overflow: hidden;
-      white-space: nowrap;
-      direction: ltr;
-      vertical-align: middle;
-    }
-
+    @property --ribbon-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
     body {
       background-color: #030304;
       background-image:
-        radial-gradient(circle at 50% -8%, rgba(245, 196, 67, 0.2), transparent 50%),
-        radial-gradient(circle at 88% 32%, rgba(184, 131, 20, 0.09), transparent 45%),
+        radial-gradient(circle at 50% -8%, rgba(245, 196, 67, 0.18), transparent 50%),
+        radial-gradient(circle at 88% 32%, rgba(184, 131, 20, 0.08), transparent 45%),
         linear-gradient(rgba(245, 196, 67, 0.03) 1px, transparent 1px),
         linear-gradient(90deg, rgba(245, 196, 67, 0.03) 1px, transparent 1px);
       background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
     }
-
     .glossy-card {
-      background: linear-gradient(158deg, rgba(24, 21, 15, 0.96) 0%, rgba(8, 8, 10, 0.99) 55%, rgba(17, 14, 9, 0.97) 100%);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 229, 143, 0.34),
-        inset 0 -1px 0 rgba(184, 131, 20, 0.18),
-        0 18px 42px rgba(0, 0, 0, 0.88);
+      background: linear-gradient(158deg, rgba(22, 19, 14, 0.96) 0%, rgba(8, 8, 10, 0.99) 55%, rgba(16, 13, 9, 0.97) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 229, 143, 0.28), inset 0 -1px 0 rgba(184, 131, 20, 0.16), 0 18px 42px rgba(0, 0, 0, 0.88);
     }
+    .gold-foil-text { background: linear-gradient(180deg, #FFF7D6 0%, #F5C443 50%, #B88314 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 
-    .gold-foil-text {
-      background: linear-gradient(180deg, #FFF7D6 0%, #F5C443 50%, #B88314 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    /* 24/7 Orbiting Multi-Color Ribbon Around Every Button */
     .glass-btn {
-      --btn-inner-bg: linear-gradient(155deg, rgba(22, 19, 13, 0.95) 0%, rgba(7, 7, 9, 0.99) 100%);
-      --ribbon-highlight: #FFF7D6;
-      --ribbon-main: #F5C443;
-      --ribbon-accent: #16E69A;
-      --ribbon-deep: #8A5E08;
-      position: relative;
-      overflow: hidden;
-      border: 2px solid transparent;
-      background-color: #0D0B07;
-      background-image:
-        var(--btn-inner-bg),
-        conic-gradient(
-          from var(--ribbon-angle, 0deg),
-          rgba(138, 94, 8, 0.3) 0deg,
-          var(--ribbon-deep) 35deg,
-          var(--ribbon-main) 75deg,
-          var(--ribbon-highlight) 102deg,
-          var(--ribbon-accent) 128deg,
-          var(--ribbon-main) 156deg,
-          rgba(138, 94, 8, 0.22) 205deg,
-          var(--ribbon-main) 265deg,
-          var(--ribbon-highlight) 295deg,
-          rgba(138, 94, 8, 0.3) 360deg
-        );
-      background-origin: border-box;
-      background-clip: padding-box, border-box;
-      backdrop-filter: blur(14px) saturate(150%);
-      -webkit-backdrop-filter: blur(14px) saturate(150%);
-      animation: ribbonOrbit 2.4s linear infinite, goldBtnPulse 3s ease-in-out infinite, goldBtnFloat 3.8s ease-in-out infinite;
+      --btn-inner-bg: linear-gradient(155deg, rgba(28, 26, 23, 0.72) 0%, rgba(12, 11, 10, 0.88) 100%);
+      --ribbon-highlight: rgba(255, 229, 143, 0.55); --ribbon-main: rgba(184, 131, 20, 0.5); --ribbon-accent: rgba(22, 230, 154, 0.35); --ribbon-deep: #3D2D0A;
+      position: relative; overflow: hidden; border: 2px solid transparent; background-color: #12100C;
+      background-image: var(--btn-inner-bg), conic-gradient(from var(--ribbon-angle, 0deg), rgba(90, 66, 16, 0.25) 0deg, var(--ribbon-deep) 40deg, var(--ribbon-main) 90deg, var(--ribbon-highlight) 120deg, var(--ribbon-accent) 150deg, rgba(90, 66, 16, 0.2) 220deg, var(--ribbon-main) 290deg, rgba(90, 66, 16, 0.25) 360deg);
+      background-origin: border-box; background-clip: padding-box, border-box;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      animation: ribbonOrbit 3s linear infinite, goldBtnFloat 4s ease-in-out infinite;
     }
-
-    .glass-btn::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background: linear-gradient(180deg, rgba(255, 244, 204, 0.18) 0%, rgba(245, 196, 67, 0.04) 44%, transparent 55%);
-    }
-
-    .glass-btn::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background: linear-gradient(115deg, transparent 15%, rgba(255, 229, 143, 0.35) 50%, transparent 85%);
-      transform: translateX(140%);
-      animation: goldBtnSheen 4.2s ease-in-out infinite;
-    }
-
-    .glass-btn:nth-child(2), .glass-btn:nth-child(2)::before { animation-delay: -0.6s, 0.4s, 0.4s; }
-    .glass-btn:nth-child(3), .glass-btn:nth-child(3)::before { animation-delay: -1.2s, 0.8s, 0.8s; }
-    .glass-btn:nth-child(4), .glass-btn:nth-child(4)::before { animation-delay: -1.8s, 1.2s, 1.2s; }
-    .glass-btn:nth-child(5), .glass-btn:nth-child(5)::before { animation-delay: -2.2s, 1.6s, 1.6s; }
+    .glass-btn::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255, 244, 204, 0.08) 0%, transparent 50%); }
+    .glass-btn::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 20%, rgba(255, 229, 143, 0.22) 50%, transparent 80%); transform: translateX(140%); animation: goldBtnSheen 4.5s ease-in-out infinite; }
+    .glass-btn:nth-child(2), .glass-btn:nth-child(2)::before { animation-delay: -0.7s, 0.4s, 0.4s; }
+    .glass-btn:nth-child(3), .glass-btn:nth-child(3)::before { animation-delay: -1.4s, 0.8s, 0.8s; }
+    .glass-btn:nth-child(4), .glass-btn:nth-child(4)::before { animation-delay: -2.1s, 1.2s, 1.2s; }
 
     @keyframes ribbonOrbit { from { --ribbon-angle: 0deg; } to { --ribbon-angle: 360deg; } }
     @keyframes goldBtnSheen { 0% { transform: translateX(140%); } 45%, 100% { transform: translateX(-140%); } }
-    @keyframes goldBtnPulse {
-      0%, 100% { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.78), 0 0 12px rgba(245, 196, 67, 0.24); }
-      50% { box-shadow: 0 10px 26px rgba(0, 0, 0, 0.88), 0 0 24px rgba(245, 196, 67, 0.5); }
-    }
-    @keyframes goldBtnFloat { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-2px); } }
+    @keyframes goldBtnFloat { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-1.5px); } }
 
-    .glass-btn-active, .glass-btn-gold, .glass-btn.on {
-      --btn-inner-bg: linear-gradient(145deg, rgba(64, 48, 12, 0.94) 0%, rgba(16, 13, 6, 0.98) 100%);
-      --ribbon-highlight: #FFFFFF;
-      --ribbon-main: #FFE58F;
-      --ribbon-accent: #16E69A;
-      --ribbon-deep: #B88314;
-      box-shadow: 0 0 26px rgba(245, 196, 67, 0.55) !important;
+    .glass-btn-active, .glass-btn.on {
+      --btn-inner-bg: linear-gradient(155deg, #5A3802 0%, #1E1100 100%) !important;
+      --ribbon-highlight: #FFFFFF !important; --ribbon-main: #FFE58F !important; --ribbon-accent: #16E69A !important; --ribbon-deep: #B88314 !important;
+      border-width: 2.5px !important; color: #FFFFFF !important;
+      box-shadow: inset 0 2px 6px rgba(255, 229, 143, 0.45), 0 0 26px rgba(245, 196, 67, 0.72) !important;
+      animation: ribbonOrbit 1.8s linear infinite, activePulse 2.2s ease-in-out infinite !important;
+    }
+    .glass-btn-gold {
+      --btn-inner-bg: linear-gradient(155deg, #4D3002 0%, #170D00 100%) !important;
+      --ribbon-highlight: #FFFFFF !important; --ribbon-main: #FFE58F !important; --ribbon-accent: #16E69A !important; --ribbon-deep: #B88314 !important;
+      color: #FFE58F !important; box-shadow: 0 0 20px rgba(245, 196, 67, 0.45) !important;
+    }
+    .tf-btn.glass-btn-active {
+      --btn-inner-bg: linear-gradient(160deg, #064E3B 0%, #022C22 100%) !important;
+      --ribbon-highlight: #FFFFFF !important; --ribbon-main: #16E69A !important; --ribbon-accent: #FFE58F !important; --ribbon-deep: #047857 !important;
+      color: #FFFFFF !important; box-shadow: inset 0 2px 6px rgba(22, 230, 154, 0.5), 0 0 24px rgba(22, 230, 154, 0.78) !important;
+    }
+    @keyframes activePulse {
+      0%, 100% { box-shadow: inset 0 2px 5px rgba(255, 229, 143, 0.4), 0 0 18px rgba(245, 196, 67, 0.55); }
+      50% { box-shadow: inset 0 2px 8px rgba(255, 229, 143, 0.65), 0 0 30px rgba(245, 196, 67, 0.9); }
     }
 
-    #power.glass-btn {
-      border-width: 3px;
-      --btn-inner-bg: radial-gradient(circle at 50% 35%, rgba(26, 22, 14, 0.95), rgba(5, 5, 7, 0.98));
+    /* POWERFUL TRADE EXECUTION BUTTON */
+    .execute-power-btn {
+      --btn-inner-bg: linear-gradient(145deg, #7A4B00 0%, #241400 50%, #093B2A 100%) !important;
+      --ribbon-highlight: #FFFFFF !important; --ribbon-main: #FFE58F !important; --ribbon-accent: #16E69A !important; --ribbon-deep: #FF4D6A !important;
+      border-width: 3px !important;
+      color: #FFFFFF !important;
+      box-shadow: inset 0 2px 10px rgba(255, 229, 143, 0.6), 0 0 32px rgba(245, 196, 67, 0.75) !important;
+      animation: ribbonOrbit 1.3s linear infinite, execGlow 1.6s ease-in-out infinite !important;
+    }
+    @keyframes execGlow {
+      0%, 100% { transform: scale(1); box-shadow: inset 0 2px 10px rgba(255, 229, 143, 0.55), 0 0 26px rgba(245, 196, 67, 0.65); }
+      50% { transform: scale(1.015); box-shadow: inset 0 2px 14px rgba(22, 230, 154, 0.75), 0 0 42px rgba(22, 230, 154, 0.85); }
     }
 
+    #power.glass-btn { border-width: 3px; --btn-inner-bg: radial-gradient(circle at 50% 35%, rgba(28, 22, 12, 0.95), rgba(5, 5, 7, 0.98)); }
     .bot-running-ring {
-      --btn-inner-bg: radial-gradient(circle at 50% 35%, rgba(8, 42, 28, 0.95), rgba(5, 10, 8, 0.98)) !important;
-      --ribbon-main: #16E69A !important;
-      --ribbon-highlight: #FFFFFF !important;
-      --ribbon-accent: #FFE58F !important;
-      --ribbon-deep: #087A4D !important;
-      animation: ribbonOrbit 1.6s linear infinite, botPulse 1.8s ease-in-out infinite !important;
+      --btn-inner-bg: radial-gradient(circle at 50% 35%, #064E3B, #021A14) !important;
+      --ribbon-main: #16E69A !important; --ribbon-highlight: #FFFFFF !important; --ribbon-accent: #FFE58F !important; --ribbon-deep: #047857 !important;
+      animation: ribbonOrbit 1.4s linear infinite, botPulse 1.8s ease-in-out infinite !important;
     }
-    @keyframes botPulse {
-      0%, 100% { box-shadow: 0 0 0 6px rgba(22, 230, 154, 0.22), 0 0 32px rgba(22, 230, 154, 0.58); }
-      50% { box-shadow: 0 0 0 16px rgba(22, 230, 154, 0.06), 0 0 48px rgba(255, 229, 143, 0.9); }
-    }
+    @keyframes botPulse { 0%, 100% { box-shadow: 0 0 0 6px rgba(22, 230, 154, 0.25), 0 0 32px rgba(22, 230, 154, 0.65); } 50% { box-shadow: 0 0 0 16px rgba(22, 230, 154, 0.08), 0 0 50px rgba(22, 230, 154, 0.95); } }
 
-    .wolf-ring-spin { animation: ringSpin 12s linear infinite; }
+    .lion-ring-spin { animation: ringSpin 12s linear infinite; }
     @keyframes ringSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
     .candle-bar { animation: candlePulse 2.4s ease-in-out infinite alternate; transform-origin: bottom; }
     @keyframes candlePulse { from { transform: scaleY(0.84); } to { transform: scaleY(1.06); } }
 
-    /* Intensive Cipher Scanner Strictly on Candles */
     .candle-cipher-beam {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 64px;
+      position: absolute; top: 0; bottom: 0; width: 64px;
       background: linear-gradient(90deg, transparent 0%, rgba(22, 230, 154, 0.16) 45%, rgba(255, 229, 143, 0.36) 90%, #FFE58F 100%);
-      border-right: 2.5px solid #FFE58F;
-      box-shadow: 0 0 24px rgba(245, 196, 67, 0.9);
-      pointer-events: none;
-      animation: candleCipherSweep 2.1s ease-in-out infinite alternate;
-      z-index: 15;
+      border-right: 2.5px solid #FFE58F; box-shadow: 0 0 24px rgba(245, 196, 67, 0.9);
+      pointer-events: none; animation: candleCipherSweep 2.1s ease-in-out infinite alternate; z-index: 15;
     }
     @keyframes candleCipherSweep { 0% { left: 0%; } 100% { left: calc(100% - 64px); } }
 
-    #candleWolfTracker {
-      transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1), top 0.45s ease;
-      animation: wolfCandleHop 1.4s ease-in-out infinite;
-    }
-    @keyframes wolfCandleHop {
-      0%, 100% { transform: translate(-50%, 0px) scale(1); }
-      50% { transform: translate(-50%, -6px) scale(1.08); }
-    }
-
-    .trade-candle-active {
-      box-shadow: 0 0 14px rgba(22, 230, 154, 0.95), 0 0 4px #FFE58F !important;
-      outline: 1.5px solid #FFE58F;
-    }
+    #candleLionTracker { transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1), top 0.45s ease; animation: lionCandleHop 1.3s ease-in-out infinite; }
+    @keyframes lionCandleHop { 0%, 100% { transform: translate(-50%, 0px) scale(1); } 50% { transform: translate(-50%, -7px) scale(1.12); } }
+    .trade-candle-active { box-shadow: 0 0 14px rgba(22, 230, 154, 0.95), 0 0 4px #FFE58F !important; outline: 1.5px solid #FFE58F; }
 
     .scan-line-bot {
-      position: absolute;
-      left: 0;
-      right: 0;
-      height: 36px;
+      position: absolute; left: 0; right: 0; height: 36px;
       background: linear-gradient(180deg, transparent, rgba(22, 230, 154, 0.3) 85%, #16E69A 100%);
-      border-bottom: 2px solid #16E69A;
-      box-shadow: 0 0 20px rgba(22, 230, 154, 0.85);
-      pointer-events: none;
-      animation: botScanSweep 2.2s ease-in-out infinite alternate;
-      z-index: 15;
+      border-bottom: 2px solid #16E69A; box-shadow: 0 0 20px rgba(22, 230, 154, 0.85);
+      pointer-events: none; animation: botScanSweep 2.2s ease-in-out infinite alternate; z-index: 15;
     }
     @keyframes botScanSweep { 0% { top: 0%; } 100% { top: calc(100% - 36px); } }
 
-    .real-wolf-idle { animation: realWolfBreathe 3.2s ease-in-out infinite; }
-    @keyframes realWolfBreathe { 0%, 100% { transform: scale(1) translateY(0); } 50% { transform: scale(1.03) translateY(-2px); } }
+    /* Real Photo Lion Animations */
+    .real-lion-breathe { animation: realLionLive 3.6s ease-in-out infinite; }
+    @keyframes realLionLive { 0%, 100% { transform: scale(1.04); filter: contrast(1.12) brightness(1); } 50% { transform: scale(1.1); filter: contrast(1.2) brightness(1.08); } }
 
-    .real-wolf-running { animation: realWolfSprint 1.5s cubic-bezier(0.35, 0, 0.25, 1) forwards; }
-    @keyframes realWolfSprint {
-      0% { transform: translateX(0) translateY(0) scale(1); }
-      20% { transform: translateX(-60px) translateY(-14px) scale(1.06) rotate(-5deg); }
-      40% { transform: translateX(-120px) translateY(2px) scale(1.1) rotate(3deg); }
-      54% { transform: translateX(-125px) translateY(-10px) scaleX(-1.08) scaleY(1.08); }
-      78% { transform: translateX(-45px) translateY(-12px) scaleX(-1.05) scaleY(1.05); }
-      94% { transform: translateX(6px) translateY(0) scaleX(-1) scaleY(1); }
-      100% { transform: translateX(0) translateY(0) scale(1); }
+    /* Phase 1: Real Lion Sprints Across Browser Screen */
+    .real-lion-sprint { animation: realLionSprint 1.4s cubic-bezier(0.35, 0, 0.25, 1) forwards; }
+    @keyframes realLionSprint {
+      0% { transform: translate(65vw, 18vh) scale(0.75); opacity: 0.4; }
+      35% { transform: translate(-20vw, -8vh) scale(1.1) rotate(-3deg); opacity: 1; }
+      68% { transform: translate(-42vw, 8vh) scaleX(-1.18) scaleY(1.18); opacity: 1; }
+      100% { transform: translate(0, 0) scale(1.25); opacity: 1; }
     }
 
-    .real-wolf-howling { animation: realWolfHowlPose 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-    @keyframes realWolfHowlPose {
-      0% { transform: scale(1) rotate(0deg); filter: brightness(1); }
-      20% { transform: scale(1.15) rotate(-9deg) translateY(-6px); filter: brightness(1.3) drop-shadow(0 0 24px rgba(245, 196, 67, 0.9)); }
-      70% { transform: scale(1.18) rotate(-11deg) translateY(-8px); filter: brightness(1.35) drop-shadow(0 0 32px rgba(255, 229, 143, 0.95)); }
-      100% { transform: scale(1) rotate(0deg) translateY(0); filter: brightness(1); }
+    /* Phase 2: Real Lion Zooms Close To Screen & Opens Mouth Wide Roaring! */
+    .real-lion-charge-roar { animation: realLionCharge 2.6s cubic-bezier(0.18, 0.9, 0.25, 1) forwards; }
+    @keyframes realLionCharge {
+      0% { transform: scale(0.85); filter: brightness(1); }
+      20% { transform: scale(1.28) translate(-5px, 4px); filter: brightness(1.24) contrast(1.22); }
+      35% { transform: scale(1.36) translate(5px, -4px); }
+      50% { transform: scale(1.44) translate(-4px, 3px); }
+      68% { transform: scale(1.48) translate(4px, -2px); filter: brightness(1.28) contrast(1.26); }
+      86% { transform: scale(1.38); }
+      100% { transform: scale(1.05); opacity: 0; }
     }
-
-    .howl-mouth-flash { animation: mouthHowlBurst 2s ease-out forwards; }
-    @keyframes mouthHowlBurst { 0% { opacity: 0; transform: scale(0.4); } 22% { opacity: 1; transform: scale(1.1); } 72% { opacity: 0.9; transform: scale(1.25); } 100% { opacity: 0; transform: scale(1.45); } }
-
-    .howl-bubble-active { animation: howlBubblePop 2.1s ease-out forwards; }
-    @keyframes howlBubblePop { 0% { opacity: 0; transform: translate(-50%, 10px) scale(0.6); } 20% { opacity: 1; transform: translate(-50%, -4px) scale(1.1); } 75% { opacity: 1; transform: translate(-50%, -10px) scale(1.04); } 100% { opacity: 0; transform: translate(-50%, -22px) scale(0.9); } }
-
-    .wolf-wave-active { animation: wolfWave 1.6s ease-out forwards; }
-    @keyframes wolfWave { 0% { transform: scale(0.45); opacity: 0.95; } 100% { transform: scale(2.15); opacity: 0; } }
-
-    .ai-path-draw { stroke-dasharray: 220; stroke-dashoffset: 220; animation: aiPathLoop 3.2s ease-in-out infinite; }
-    @keyframes aiPathLoop { 0% { stroke-dashoffset: 220; opacity: 0.45; } 60% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0.4; } }
-
-    .ai-zone-pulse { animation: aiZoneGlow 2.4s ease-in-out infinite; }
-    @keyframes aiZoneGlow { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.58; } }
-
-    .ai-radar-spin { transform-origin: 78px 34px; animation: aiRadarRotate 3s linear infinite; }
-    @keyframes aiRadarRotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-
-    .ai-wave-shift { animation: aiWaveMove 3.2s linear infinite; }
-    @keyframes aiWaveMove { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-14px); } }
 
     @media (prefers-reduced-motion: reduce) {
-      .candle-bar, .candle-cipher-beam, .scan-line-bot, .ai-path-draw, .ai-radar-spin, .ai-wave-shift, .wolf-ring-spin {
-        animation: none !important;
-      }
+      .candle-bar, .candle-cipher-beam, .scan-line-bot, .lion-ring-spin, .real-lion-breathe { animation: none !important; }
     }
   </style>
 </head>
@@ -278,24 +183,24 @@
 
   <div class="min-h-screen w-full max-w-2xl mx-auto px-4 py-4 flex flex-col gap-5">
 
-    <!-- Header with Language Switcher -->
+    <!-- Header: Real Adult Lion Face #1 -->
     <header class="sticky top-0 z-30 glossy-card flex items-center justify-between py-3 px-4 rounded-2xl border border-gold-pure/50">
       <div class="flex items-center gap-3">
-        <div class="relative w-14 h-14 rounded-xl overflow-hidden bg-obsidian-void border-2 border-gold-pure shadow-lg shadow-gold-pure/30 shrink-0">
-          <img class="wolf-head-img w-full h-full object-cover scale-105 contrast-125" alt="Oscar MF AI" referrerpolicy="no-referrer">
-          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent"></div>
-          <span class="absolute bottom-0.5 inset-x-0 text-center font-mono text-[8px] font-bold tracking-wider text-gold-bright">OSCAR MF</span>
+        <div class="relative w-16 h-16 rounded-2xl overflow-hidden bg-obsidian-void border-2 border-gold-bright shadow-lg shadow-gold-pure/35 shrink-0">
+          <img class="lion-face-img w-full h-full object-cover object-center scale-110 contrast-125" alt="وجه الأسد شبل التداول" referrerpolicy="no-referrer">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent"></div>
+          <span class="absolute bottom-0.5 inset-x-0 text-center font-body text-[9px] font-bold text-gold-bright">شبل التداول</span>
         </div>
         <div class="flex flex-col">
           <div class="flex items-center gap-1.5">
-            <h1 class="font-headline text-base font-bold gold-foil-text" data-i18n="brandTitle">أوسكار إم إف AI</h1>
+            <h1 class="font-headline text-base font-bold gold-foil-text" data-i18n="brandTitle">شبل التداول</h1>
             <span id="modeHeaderTag" class="px-1.5 py-0.5 rounded bg-gold-pure/15 border border-gold-pure/50 font-mono text-[10px] text-gold-bright">DEMO</span>
           </div>
-          <p class="font-body text-xs text-lux-muted"><span data-i18n="brandSub">واجهة GitHub</span> • <span id="liveClock" class="font-mono text-gold-bright" dir="ltr">00:00:00</span></p>
+          <p class="font-body text-xs text-lux-muted"><span data-i18n="brandSub">التداول الذكي</span> • <span id="liveClock" class="font-mono text-gold-bright" dir="ltr">00:00:00</span></p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5">
         <button type="button" id="langSwitchBtn" onclick="toggleLanguage()" class="glass-btn px-2.5 py-1 rounded-lg font-mono text-xs text-gold-bright font-bold">EN</button>
         <div id="connectionPill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-obsidian-void/90 border border-obsidian-border">
           <span id="connectionDot" class="w-2 h-2 rounded-full bg-loss-red animate-pulse"></span>
@@ -306,40 +211,28 @@
 
     <main class="flex-1 flex flex-col gap-6">
 
-      <!-- Hero Wolf Crest & Arena -->
-      <section class="relative overflow-hidden glossy-card rounded-2xl border border-gold-pure/50 p-6 text-center flex flex-col items-center gap-4">
-        <div class="relative w-28 h-28 rounded-full overflow-hidden border-2 border-gold-bright shadow-2xl shadow-gold-pure/35 bg-obsidian-void">
-          <img class="wolf-head-img w-full h-full object-cover contrast-125" alt="Oscar MF AI" referrerpolicy="no-referrer">
-          <div class="absolute inset-0 bg-gradient-to-t from-black/95 via-black/15 to-transparent"></div>
-          <div class="absolute bottom-2 inset-x-2 py-0.5 rounded-full backdrop-blur-md bg-obsidian-void/85 border border-gold-pure/80">
-            <span class="font-mono text-[10px] font-bold text-gold-bright tracking-wide">OSCAR MF AI</span>
+      <!-- Hero Crest: Real Adult Lion Face #2 + Showcase -->
+      <section class="relative overflow-hidden glossy-card rounded-2xl border border-gold-pure/50 p-5 text-center flex flex-col items-center gap-4">
+        <div class="relative w-36 h-36 rounded-full overflow-hidden border-2 border-gold-bright shadow-2xl shadow-gold-pure/40 bg-obsidian-void">
+          <img class="lion-face-img w-full h-full object-cover object-center scale-110 contrast-125" alt="وجه الأسد الكبير" referrerpolicy="no-referrer">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent"></div>
+          <div class="absolute bottom-2 inset-x-3 py-0.5 rounded-full backdrop-blur-md bg-obsidian-void/85 border border-gold-pure/80">
+            <span class="font-body text-[11px] font-bold text-gold-bright">شبل التداول</span>
           </div>
         </div>
 
         <div class="flex flex-col items-center gap-1">
-          <h2 class="font-display text-2xl font-bold gold-foil-text">Oscar MF AI — أوسكار إم إف</h2>
+          <h2 class="font-display text-2xl font-bold gold-foil-text" data-i18n="brandTitle">شبل التداول</h2>
           <p class="font-body text-xs text-lux-muted max-w-prose" data-i18n="heroDesc">
-            واجهة GitHub متصلة بسيرفرك — تبقى الأرقام 0.00 في الديمو والحقيقي حتى يستجيب السيرفر
+            أسد حقيقي — يركض فوق المتصفح والشموع ويقترب على الشاشة ويفتح فمه ويعوي عند الربح
           </p>
         </div>
 
-        <div class="relative w-full h-40 rounded-xl bg-obsidian-void border border-obsidian-border overflow-hidden flex items-center justify-center shadow-inner">
-          <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(245,196,67,0.18)_0%,transparent_70%)]"></div>
-          <div class="absolute bottom-3 w-56 h-4 rounded-full bg-gold-pure/20 blur-md"></div>
-
-          <div id="howlBubble" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 opacity-0 z-30 px-4 py-1.5 rounded-full bg-obsidian-elevated/95 border border-gold-bright text-gold-bright font-headline text-sm font-bold shadow-lg">
-            عووووو! WIN 🐺
-          </div>
-
-          <div id="wolfWave" class="pointer-events-none absolute w-28 h-28 rounded-full border-2 border-gold-bright opacity-0 z-10"></div>
-
-          <div id="realWolfActor" class="relative z-20 w-32 h-32 real-wolf-idle flex items-center justify-center">
-            <img class="wolf-wrap-img w-full h-full object-cover rounded-full border-2 border-gold-bright/85 shadow-2xl shadow-gold-pure/35" alt="Oscar Wolf" referrerpolicy="no-referrer">
-            <div id="wolfMouthEnergy" class="pointer-events-none absolute inset-0 rounded-full opacity-0 bg-[radial-gradient(circle_at_50%_42%,rgba(255,229,143,0.75)_0%,rgba(245,196,67,0.4)_40%,transparent_72%)]"></div>
-          </div>
-
-          <span id="wolfPoseLabel" class="absolute bottom-2 right-3 z-20 font-label text-xs text-gold-bright bg-obsidian-card/90 px-2.5 py-0.5 rounded-full border border-obsidian-border" data-i18n="wolfReady">
-            الذئب في وضعية الاستعداد
+        <div class="relative w-full h-52 rounded-xl bg-obsidian-void border border-obsidian-border overflow-hidden flex items-center justify-center shadow-inner">
+          <img id="homeRealLionPhoto" class="lion-face-alt w-full h-full object-cover object-center real-lion-breathe" alt="وجه الأسد الحقيقي الكامل" referrerpolicy="no-referrer">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/25"></div>
+          <span id="lionPoseLabel" class="absolute bottom-2 right-3 z-20 font-label text-xs text-gold-bright bg-obsidian-card/90 px-3 py-1 rounded-full border border-gold-pure/60" data-i18n="lionReady">
+            الأسد الحقيقي يراقب السوق باستمرار
           </span>
         </div>
       </section>
@@ -348,13 +241,13 @@
       <section class="flex flex-col gap-3">
         <div class="flex items-center justify-between px-1">
           <h3 class="font-headline text-base font-bold text-gold-bright" data-i18n="kpiTitle">لوحة المعلومات الحية</h3>
-          <span id="accountBadgeType" class="font-body text-xs text-lux-muted" data-i18n="awaitingServer">بانتظار ربط السيرفر</span>
+          <span id="accountBadgeType" class="font-body text-xs text-lux-muted" data-i18n="awaitingServer">الأرقام: 0.00</span>
         </div>
 
         <div class="grid grid-cols-2 gap-3 items-stretch">
           <div class="glossy-card rounded-xl border border-obsidian-border p-4 flex flex-col items-center justify-center gap-1 text-center">
             <span class="material-symbols-outlined text-gold-bright">account_balance_wallet</span>
-            <span id="capitalLabelTitle" class="font-body text-xs text-lux-muted" data-i18n="capitalLabel">رصيد الحساب (DEMO)</span>
+            <span id="capitalLabelTitle" class="font-body text-xs text-lux-muted">رصيد الحساب (DEMO)</span>
             <span id="capitalStat" class="font-mono text-xl font-bold text-gold-bright tabular-nums" dir="ltr">$0.00</span>
           </div>
 
@@ -365,117 +258,68 @@
           </div>
 
           <div class="glossy-card rounded-xl border border-obsidian-border p-4 flex flex-col items-center justify-center gap-1 text-center">
-            <span class="material-symbols-outlined text-gold-bright">psychology</span>
-            <span class="font-body text-xs text-lux-muted" data-i18n="stratCountLabel">الاستراتيجيات المفعلة</span>
-            <span id="strategyCount" class="font-mono text-xl font-bold text-lux-text tabular-nums">0</span>
+            <span class="material-symbols-outlined text-gold-bright">schedule</span>
+            <span class="font-body text-xs text-lux-muted" data-i18n="tfStatLabel">فريم التداول</span>
+            <span id="tfStat" class="font-mono text-xl font-bold text-lux-text tabular-nums" dir="ltr">1M</span>
           </div>
 
           <div class="glossy-card rounded-xl border border-obsidian-border p-4 flex flex-col items-center justify-center gap-1 text-center">
-            <span class="material-symbols-outlined text-gold-pure">shield</span>
-            <span class="font-body text-xs text-lux-muted" data-i18n="riskLabel">مستوى المخاطرة</span>
-            <span id="riskStat" class="font-mono text-xl font-bold text-lux-muted tabular-nums">0%</span>
+            <span class="material-symbols-outlined text-gold-pure">payments</span>
+            <span class="font-body text-xs text-lux-muted" data-i18n="stakeStatLabel">مبلغ الصفقة الثابت</span>
+            <span id="stakeStat" class="font-mono text-xl font-bold text-gold-bright tabular-nums" dir="ltr">$0.00</span>
           </div>
         </div>
       </section>
 
       <!-- Navigation Dock -->
       <nav aria-label="التنقل السريع" class="grid grid-cols-5 gap-1.5">
-        <button type="button" onclick="goTo('serverConnect', this)" class="glass-btn glass-btn-active flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-gold-bright">
-          <span class="material-symbols-outlined text-lg">hub</span>
-          <span class="font-label text-[11px]" data-i18n="navServer">السيرفر</span>
-        </button>
-
-        <button type="button" onclick="goTo('chart', this)" class="glass-btn flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-lux-muted hover:text-gold-bright">
+        <button type="button" onclick="goTo('chart', this)" class="glass-btn glass-btn-active flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl">
           <span class="material-symbols-outlined text-lg">candlestick_chart</span>
           <span class="font-label text-[11px]" data-i18n="navCandles">الشموع</span>
         </button>
 
-        <button type="button" onclick="goTo('scannerPanel', this)" class="glass-btn flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-lux-muted hover:text-gold-bright">
+        <button type="button" onclick="goTo('scannerPanel', this)" class="glass-btn flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-lux-muted">
           <span class="material-symbols-outlined text-lg">radar</span>
-          <span class="font-label text-[11px]" data-i18n="navScanner">الماسح</span>
+          <span class="font-label text-[11px]" data-i18n="navScanner">الأزواج</span>
         </button>
 
-        <button type="button" onclick="goTo('strategies', this)" class="glass-btn flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-lux-muted hover:text-gold-bright">
-          <span class="material-symbols-outlined text-lg">psychology</span>
-          <span class="font-label text-[11px]" data-i18n="navStrategies">الاستراتيجيات</span>
+        <button type="button" onclick="goTo('settings', this)" class="glass-btn flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-lux-muted">
+          <span class="material-symbols-outlined text-lg">shield</span>
+          <span class="font-label text-[11px]" data-i18n="navRisk">المخاطر</span>
         </button>
 
-        <button type="button" onclick="goTo('platformEntry', this)" class="glass-btn flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-lux-muted hover:text-gold-bright">
+        <button type="button" onclick="goTo('tradingPlatformSection', this)" class="glass-btn flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-lux-muted">
           <span class="material-symbols-outlined text-lg">open_in_browser</span>
           <span class="font-label text-[11px]" data-i18n="navPlatform">المنصة</span>
         </button>
+
+        <button type="button" onclick="goTo('privateOwnerSection', this)" class="glass-btn flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-lux-muted">
+          <span class="material-symbols-outlined text-lg">lock</span>
+          <span class="font-label text-[11px]" data-i18n="navPrivacy">الخصوصية</span>
+        </button>
       </nav>
 
-      <!-- SERVER + DEMO / REAL ACCOUNT CONNECTION -->
-      <section id="serverConnect" class="glossy-card rounded-2xl border border-gold-bright/65 p-5 flex flex-col gap-4">
-        <header class="flex items-center justify-between">
-          <div class="flex flex-col gap-0.5">
-            <h3 class="font-headline text-base font-bold gold-foil-text" data-i18n="serverTitle">ربط السيرفر والمنصة (GitHub Bridge)</h3>
-            <p class="font-body text-xs text-lux-muted" data-i18n="serverSub">اختر نوع الحساب (ديمو / حقيقي) وأدخل عنوان السيرفر المتصل بالمنصة</p>
-          </div>
-          <span class="material-symbols-outlined text-gold-bright">hub</span>
-        </header>
-
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" id="btnDemoAccount" onclick="setAccountMode('DEMO')" class="glass-btn glass-btn-active h-11 rounded-xl font-label text-xs font-bold text-gold-bright flex items-center justify-center gap-1.5">
-            <span class="material-symbols-outlined text-base">science</span>
-            <span data-i18n="demoAcc">حساب ديمو (DEMO)</span>
-          </button>
-          <button type="button" id="btnRealAccount" onclick="setAccountMode('REAL')" class="glass-btn h-11 rounded-xl font-label text-xs font-bold text-lux-muted flex items-center justify-center gap-1.5">
-            <span class="material-symbols-outlined text-base">verified</span>
-            <span data-i18n="realAcc">حساب حقيقي (REAL)</span>
-          </button>
-        </div>
-
-        <div class="flex flex-col gap-3">
-          <label class="flex flex-col gap-1">
-            <span class="font-label text-xs text-lux-muted" data-i18n="serverApiLabel">رابط السيرفر (HTTPS REST API)</span>
-            <input id="serverApiUrl" type="url" placeholder="https://your-server.com" dir="ltr" class="w-full h-11 px-4 rounded-lg bg-obsidian-void border border-obsidian-border text-gold-bright font-mono text-xs focus:border-gold-bright outline-none">
-          </label>
-
-          <label class="flex flex-col gap-1">
-            <span class="font-label text-xs text-lux-muted" data-i18n="serverWsLabel">رابط البث الحي (WebSocket WSS — اختياري للتحديث اللحظي)</span>
-            <input id="serverWsUrl" type="url" placeholder="wss://your-server.com/ws" dir="ltr" class="w-full h-11 px-4 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-xs focus:border-gold-bright outline-none">
-          </label>
-
-          <label class="flex flex-col gap-1">
-            <span class="font-label text-xs text-lux-muted" data-i18n="serverPlatformLabel">رابط نافذة المنصة عبر السيرفر (Server Platform View URL)</span>
-            <input id="serverPlatformUrl" type="url" placeholder="https://your-server.com/platform" dir="ltr" class="w-full h-11 px-4 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-xs focus:border-gold-bright outline-none">
-          </label>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button type="button" onclick="connectServer()" class="glass-btn glass-btn-gold sm:col-span-2 h-11 px-4 inline-flex items-center justify-center gap-2 rounded-lg text-gold-bright active:scale-95">
-            <span class="material-symbols-outlined">cloud_done</span>
-            <span class="font-label text-sm font-bold" data-i18n="connectBtn">اتصال بالسيرفر والمنصة</span>
-          </button>
-          <button type="button" onclick="disconnectServer()" class="glass-btn h-11 px-4 inline-flex items-center justify-center gap-1.5 rounded-lg text-loss-red active:scale-95">
-            <span class="material-symbols-outlined">link_off</span>
-            <span class="font-label text-sm font-bold" data-i18n="disconnectBtn">قطع</span>
-          </button>
-        </div>
-      </section>
-
-      <!-- CANDLESTICK CHART: Cipher Scanner ONLY on Candles + Wolf Moving Between Candles -->
+      <!-- CANDLESTICK CHART: Real Lion Roaming & Opening Mouth Right Over the Candles! -->
       <section id="chart" class="glossy-card rounded-2xl border border-gold-bright/55 p-5 flex flex-col gap-3">
         <header class="flex items-center justify-between gap-2">
           <div class="flex flex-col">
-            <h3 class="font-headline text-base font-bold gold-foil-text" data-i18n="candlesTitle">تصوير الشيفرا وحركة الذئب بين الشموع</h3>
-            <span class="font-body text-[11px] text-lux-muted" data-i18n="candlesSub">التصوير مركز على الشموع وشموع الصفقة فقط</span>
+            <h3 class="font-headline text-base font-bold gold-foil-text" data-i18n="candlesTitle">مسح الشموع وحركة الأسد فوقها</h3>
+            <span class="font-body text-[11px] text-lux-muted" data-i18n="candlesSub">يتحرك الأسد الحقيقي ويفتح فمه فوق الشموع عند التنفيذ والربح</span>
           </div>
-          <span id="activePairLabel" class="font-mono text-xs text-gold-bright tabular-nums" dir="ltr">SCANNER IDLE • 0.00</span>
+          <span id="activePairLabel" class="font-mono text-xs text-gold-bright tabular-nums" dir="ltr">AUTO SCAN • 1M</span>
         </header>
 
-        <div id="candlesStage" dir="ltr" class="relative h-48 rounded-xl bg-obsidian-void border border-obsidian-border overflow-hidden px-3 pt-10 pb-3 flex items-end justify-around gap-1">
+        <div id="candlesStage" dir="ltr" class="relative h-52 rounded-xl bg-obsidian-void border border-obsidian-border overflow-hidden px-3 pt-12 pb-3 flex items-end justify-around gap-1">
           <div class="candle-cipher-beam"></div>
 
           <div class="absolute top-2 inset-x-3 z-20 flex items-center justify-between text-[10px] font-mono">
-            <span id="candleCipherReadout" class="text-gold-bright bg-obsidian-card/90 px-2 py-0.5 rounded border border-obsidian-border">CIPHER CANDLE SCAN • READY</span>
+            <span id="candleCipherReadout" class="text-gold-bright bg-obsidian-card/90 px-2 py-0.5 rounded border border-obsidian-border">LION CANDLE SCAN • READY</span>
             <span id="tradeCandleBadge" class="text-profit-green bg-obsidian-card/90 px-2 py-0.5 rounded border border-profit-green/40 hidden">TRADE CANDLE</span>
           </div>
 
-          <div id="candleWolfTracker" class="pointer-events-none absolute z-30 w-9 h-9 rounded-full overflow-hidden border-2 border-gold-bright shadow-lg shadow-gold-pure/70" style="left: 50%; top: 34px;">
-            <img class="wolf-head-img w-full h-full object-cover" alt="Wolf Candle Tracker" referrerpolicy="no-referrer">
+          <!-- Real Lion Avatar Moving & Opening Mouth Over Candles -->
+          <div id="candleLionTracker" class="pointer-events-none absolute z-30 w-12 h-12 rounded-full overflow-hidden border-2 border-gold-bright bg-obsidian-void shadow-[0_0_20px_rgba(245,196,67,0.85)]" style="left: 50%; top: 34px;">
+            <img id="candleLionImg" class="w-full h-full object-cover" alt="الأسد فوق الشموع" referrerpolicy="no-referrer">
           </div>
 
           <div id="candles" class="relative z-10 w-full h-32 flex items-end justify-around gap-1"></div>
@@ -484,23 +328,45 @@
         <div class="flex items-center justify-between gap-2 text-xs">
           <span id="engineCycleLabel" class="font-body text-gold-bright" data-i18n="engineReady">محرك الشموع جاهز للتشغيل</span>
           <div class="flex items-center gap-1.5">
-            <button type="button" onclick="playEntryTone()" class="glass-btn px-2.5 py-1 rounded text-[11px] text-gold-bright" data-i18n="entryToneBtn">نغمة الدخول</button>
+            <button type="button" onclick="playEntryTone()" class="glass-btn px-2.5 py-1 rounded text-[11px] text-gold-bright" data-i18n="entryToneBtn">نغمة التنفيذ</button>
             <button type="button" onclick="playWinTone()" class="glass-btn px-2.5 py-1 rounded text-[11px] text-profit-green" data-i18n="winToneBtn">نغمة الربح</button>
           </div>
         </div>
       </section>
 
-      <!-- Smart Pair Scanner + Candle-Close Execution -->
+      <!-- BOT-ONLY AUTO PAIR SCANNER + TIMEFRAMES (1M, 3M, 5M) -->
       <section id="scannerPanel" class="glossy-card rounded-2xl border border-gold-bright/60 p-5 flex flex-col gap-4">
         <header class="flex items-center justify-between">
           <div class="flex flex-col gap-0.5">
-            <h3 class="font-headline text-base font-bold gold-foil-text" data-i18n="scannerTitle">ماسح الأزواج والتنفيذ عبر السيرفر</h3>
-            <p class="font-body text-xs text-lux-muted" data-i18n="scannerSub">يدخل على الزوج، ينتظر انتهاء الشمعة، ويرسل أمر التنفيذ للسيرفر</p>
+            <h3 class="font-headline text-base font-bold gold-foil-text" data-i18n="scannerTitle">اختيار الأزواج التلقائي (عادي وOTC) والفريمات</h3>
+            <p class="font-body text-xs text-lux-muted" data-i18n="scannerSub">البوت وحده يختار الزوج صاحب الفرصة حسب تحليله — الاختيار اليدوي مغلق</p>
           </div>
           <span class="material-symbols-outlined text-gold-bright">radar</span>
         </header>
 
-        <div id="pairChipsWrap" class="grid grid-cols-3 sm:grid-cols-6 gap-1.5" dir="ltr"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="btnStandardFile" onclick="selectMarketFile('STANDARD')" class="glass-btn glass-btn-active h-11 rounded-xl font-label text-xs font-bold">
+            ملف الأزواج العادية (17)
+          </button>
+          <button type="button" id="btnOtcFile" onclick="selectMarketFile('OTC')" class="glass-btn h-11 rounded-xl font-label text-xs font-bold text-lux-muted">
+            ملف أزواج OTC (20)
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 bg-obsidian-void/85 p-3 rounded-xl border border-obsidian-border">
+          <span class="font-label text-xs text-lux-muted">فريم التداول:</span>
+          <div class="grid grid-cols-3 gap-2 flex-1 max-w-xs" dir="ltr">
+            <button type="button" onclick="selectTimeframe(1, this)" class="tf-btn glass-btn glass-btn-active py-2 rounded-lg font-mono text-xs font-bold">1M</button>
+            <button type="button" onclick="selectTimeframe(3, this)" class="tf-btn glass-btn py-2 rounded-lg font-mono text-xs font-bold text-lux-muted">3M</button>
+            <button type="button" onclick="selectTimeframe(5, this)" class="tf-btn glass-btn py-2 rounded-lg font-mono text-xs font-bold text-lux-muted">5M</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between px-1 text-[11px] text-lux-muted">
+          <span>تحكم تلقائي كامل للبوت بالأزواج:</span>
+          <span id="botOpportunityScore" class="font-mono text-profit-green font-bold">فرصة التحليل: 0%</span>
+        </div>
+        <div id="pairChipsWrap" class="pointer-events-none select-none grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-44 overflow-y-auto p-1" dir="ltr"></div>
 
         <div id="preTradeBanner" class="rounded-xl bg-obsidian-void border border-gold-pure/60 p-3.5 flex flex-col gap-2">
           <div class="flex items-center justify-between gap-2">
@@ -508,7 +374,7 @@
             <span id="candleCountdown" class="font-mono text-sm font-bold text-profit-green tabular-nums" dir="ltr">00:00</span>
           </div>
           <p id="scannerAnnouncement" class="font-body text-sm font-semibold text-lux-text" data-i18n="scannerIdleMsg">
-            اربط السيرفر واضغط «تشغيل البوت» ليبدأ مسح الأزواج وإرسال أوامر التنفيذ عند إغلاق الشمعة
+            اضغط «تشغيل شبل التداول» ليحلل البوت الأزواج ويختار الزوج صاحب الفرصة تلقائياً
           </p>
           <div class="w-full h-2 rounded-full bg-obsidian-elevated overflow-hidden border border-obsidian-border">
             <div id="candleProgressBar" class="h-full w-0 bg-gradient-to-r from-gold-deep via-gold-pure to-profit-green transition-all duration-300"></div>
@@ -516,181 +382,99 @@
         </div>
       </section>
 
-      <!-- Capital & Risk Management -->
-      <section id="settings" class="glossy-card rounded-2xl border border-obsidian-border p-5 flex flex-col gap-4">
-        <header class="flex items-center justify-between">
-          <h3 class="font-headline text-base font-bold text-gold-bright" data-i18n="settingsTitle">إدارة رأس المال والمخاطر</h3>
-          <span class="material-symbols-outlined text-gold-bright">payments</span>
-        </header>
-
-        <div class="flex flex-col gap-3">
-          <label class="flex flex-col gap-1">
-            <span class="font-label text-xs text-lux-muted" data-i18n="capInputLabel">رصيد الحساب المسحوب من السيرفر ($)</span>
-            <input id="capital" type="number" value="0" min="0" step="0.01" readonly dir="ltr" class="w-full h-11 px-4 rounded-lg bg-obsidian-void border border-obsidian-border text-gold-bright font-mono text-sm tabular-nums outline-none cursor-not-allowed">
-          </label>
-
-          <div class="grid grid-cols-2 gap-3">
-            <label class="flex flex-col gap-1">
-              <span class="font-label text-xs text-lux-muted" data-i18n="riskInputLabel">نسبة المخاطرة %</span>
-              <input id="risk" type="number" value="0" min="0" max="10" step="0.1" dir="ltr" class="w-full h-11 px-4 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-sm tabular-nums focus:border-gold-bright focus:ring-1 focus:ring-gold-bright outline-none">
-            </label>
-
-            <label class="flex flex-col gap-1">
-              <span class="font-label text-xs text-lux-muted" data-i18n="maxTradesLabel">الحد الأقصى للصفقات</span>
-              <input id="maxTrades" type="number" value="0" min="0" max="20" dir="ltr" class="w-full h-11 px-4 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-sm tabular-nums focus:border-gold-bright focus:ring-1 focus:ring-gold-bright outline-none">
-            </label>
-          </div>
-
-          <label class="flex flex-col gap-1">
-            <span class="font-label text-xs text-lux-muted" data-i18n="dailyLossLabel">حد الخسارة اليومي %</span>
-            <input id="dailyLoss" type="number" value="0" min="0" max="100" dir="ltr" class="w-full h-11 px-4 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-sm tabular-nums focus:border-gold-bright focus:ring-1 focus:ring-gold-bright outline-none">
-          </label>
-
-          <div class="flex items-center justify-between px-4 py-3 rounded-lg bg-obsidian-void/80 border border-obsidian-border">
-            <span class="font-body text-sm text-lux-text" data-i18n="riskLevelTitle">مستوى إدارة المخاطر</span>
-            <strong id="riskLevel" class="font-label text-sm text-lux-muted">0%</strong>
-          </div>
-        </div>
-
-        <button type="button" onclick="saveSettings()" class="glass-btn glass-btn-gold w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg text-gold-bright active:scale-95">
-          <span class="material-symbols-outlined">save</span>
-          <span class="font-label text-sm font-bold" data-i18n="saveBtn">حفظ الإعدادات</span>
-        </button>
-      </section>
-
-      <!-- Manager Trades + 4 AI Motion Strategies -->
+      <!-- SINGLE STRATEGY -->
       <section id="strategies" class="glossy-card rounded-2xl border border-obsidian-border p-5 flex flex-col gap-4">
         <header class="flex items-center justify-between">
           <div class="flex flex-col gap-0.5">
-            <h3 class="font-headline text-base font-bold text-gold-bright" data-i18n="strategiesTitle">صفقات المدير والاستراتيجيات الذكية</h3>
-            <p class="font-body text-xs text-lux-muted" data-i18n="strategiesSub">نسخ صفقات المدير + الاستراتيجيات الأربع بالذكاء الاصطناعي</p>
+            <h3 class="font-headline text-base font-bold text-gold-bright" data-i18n="strategiesTitle">استراتيجية التداول (واحدة فقط)</h3>
+            <p class="font-body text-xs text-lux-muted" data-i18n="strategiesSub">تُضبط وتُسمى من إعدادات الخصوصية بالأسفل</p>
           </div>
           <span class="material-symbols-outlined text-gold-bright">auto_awesome</span>
         </header>
 
-        <article class="relative overflow-hidden rounded-xl bg-obsidian-void border border-gold-pure/75 p-4 flex flex-col gap-3 shadow-lg shadow-gold-pure/10">
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-12 h-12 rounded-lg overflow-hidden border border-gold-bright/70 bg-obsidian-card shrink-0">
-                <img class="manager-img w-full h-full object-cover" alt="Manager VIP" referrerpolicy="no-referrer">
-              </div>
-              <div class="flex flex-col gap-0.5 min-w-0">
-                <div class="flex items-center gap-2">
-                  <b class="font-title text-sm font-bold text-gold-bright" data-i18n="managerTitle">نسخ صفقات المدير (VIP)</b>
-                  <span class="px-2 py-0.5 rounded-full bg-gold-pure/15 border border-gold-pure/45 font-mono text-[10px] text-gold-bright">SYNC</span>
-                </div>
-                <small class="font-body text-xs text-lux-muted" data-i18n="managerSub">نسخ إشارات المدير عبر السيرفر فور تفعيلها</small>
-              </div>
+        <article class="rounded-xl bg-obsidian-void/90 border border-gold-pure/60 p-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-xl overflow-hidden border border-gold-bright/60 bg-obsidian-card shrink-0">
+              <img class="lion-face-img w-full h-full object-cover" alt="وجه الأسد" referrerpolicy="no-referrer">
             </div>
-            <button type="button" data-strategy="MANAGER_COPY" role="switch" aria-checked="false" onclick="toggleStrategy(this)" class="glass-btn relative inline-flex items-center justify-start w-14 h-8 shrink-0 rounded-full p-1">
-              <span class="w-5 h-5 rounded-full bg-lux-muted transition-colors"></span>
-            </button>
-          </div>
-
-          <div class="flex items-center justify-between gap-2 pt-2 border-t border-obsidian-border">
-            <span class="font-label text-xs text-lux-muted" data-i18n="copyMultLabel">مضاعف النسخ:</span>
-            <div class="flex items-center gap-1.5" dir="ltr">
-              <button type="button" onclick="selectCopyRatio(this, '0.5x')" class="glass-btn px-3 py-1 rounded font-mono text-xs text-lux-muted hover:text-gold-bright">0.5x</button>
-              <button type="button" onclick="selectCopyRatio(this, '1x')" class="glass-btn glass-btn-active px-3 py-1 rounded font-mono text-xs text-gold-bright">1x</button>
-              <button type="button" onclick="selectCopyRatio(this, '2x')" class="glass-btn px-3 py-1 rounded font-mono text-xs text-lux-muted hover:text-gold-bright">2x</button>
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <b id="mainStratName" class="font-title text-sm font-bold text-gold-bright">استراتيجية شبل التداول</b>
+              <small id="mainStratDesc" class="font-body text-xs text-lux-muted">استراتيجية التداول الرئيسية للبوت</small>
             </div>
           </div>
-
-          <div class="flex items-center justify-between text-xs bg-obsidian-card/80 px-3 py-2 rounded-lg border border-obsidian-border">
-            <span class="text-lux-muted" data-i18n="managerSigLabel">إشارات المدير المستلمة:</span>
-            <span id="managerSignalStatus" class="font-mono text-gold-bright">0</span>
-          </div>
+          <button type="button" data-strategy="SHIBL_MAIN_STRATEGY" role="switch" aria-checked="false" onclick="toggleStrategy(this)" class="glass-btn relative inline-flex items-center justify-start w-14 h-8 shrink-0 rounded-full p-1">
+            <span class="w-5 h-5 rounded-full bg-lux-muted transition-colors"></span>
+          </button>
         </article>
-
-        <div class="flex flex-col gap-3">
-          <article class="rounded-xl bg-obsidian-void/90 border border-obsidian-border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-gold-pure transition-colors">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-28 h-16 rounded-lg bg-obsidian-void border border-gold-deep/60 overflow-hidden shrink-0">
-                <svg viewBox="0 0 120 68" class="w-full h-full"><rect x="6" y="42" width="108" height="14" rx="2" fill="#F5C443" class="ai-zone-pulse"/><line x1="6" y1="42" x2="114" y2="42" stroke="#FFE58F" stroke-width="1" stroke-dasharray="3 2"/><rect x="14" y="18" width="5" height="16" fill="#FF4D6A"/><rect x="26" y="26" width="5" height="18" fill="#FF4D6A"/><rect x="44" y="40" width="6" height="14" fill="#F5C443"/><rect x="60" y="28" width="6" height="16" fill="#16E69A"/><rect x="76" y="16" width="6" height="18" fill="#16E69A"/><path d="M10 16 L34 48 L52 46 L86 14 L110 8" fill="none" stroke="#FFE58F" stroke-width="2.2" stroke-linecap="round" class="ai-path-draw"/></svg>
-              </div>
-              <div class="flex flex-col gap-0.5 min-w-0">
-                <b class="font-title text-sm font-bold text-gold-bright" data-i18n="s1Title">استراتيجية الأوردر بلوك</b>
-                <small class="font-body text-xs text-lux-muted" data-i18n="s1Sub">رصد ارتداد السعر من مناطق السيولة الذهبية</small>
-              </div>
-            </div>
-            <button type="button" data-strategy="ORDER_BLOCK" role="switch" aria-checked="false" onclick="toggleStrategy(this)" class="glass-btn relative inline-flex items-center justify-start w-14 h-8 shrink-0 rounded-full p-1 self-end sm:self-center">
-              <span class="w-5 h-5 rounded-full bg-lux-muted transition-colors"></span>
-            </button>
-          </article>
-
-          <article class="rounded-xl bg-obsidian-void/90 border border-obsidian-border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-gold-pure transition-colors">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-28 h-16 rounded-lg bg-obsidian-void border border-gold-deep/60 overflow-hidden shrink-0">
-                <svg viewBox="0 0 120 68" class="w-full h-full"><line x1="8" y1="54" x2="112" y2="18" stroke="#F5C443" stroke-width="1.2" opacity="0.6" stroke-dasharray="4 3"/><line x1="8" y1="36" x2="112" y2="4" stroke="#F5C443" stroke-width="1.2" opacity="0.6" stroke-dasharray="4 3"/><path d="M10 52 L28 38 L40 44 L64 24 L76 30 L108 10" fill="none" stroke="#FFE58F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="ai-path-draw"/><circle cx="108" cy="10" r="3.5" fill="#16E69A" class="ai-zone-pulse"/></svg>
-              </div>
-              <div class="flex flex-col gap-0.5 min-w-0">
-                <b class="font-title text-sm font-bold text-gold-bright" data-i18n="s2Title">الاتجاه الصحيح</b>
-                <small class="font-body text-xs text-lux-muted" data-i18n="s2Sub">تتبع القمم والقيعان وتصفية الإشارات المعاكسة</small>
-              </div>
-            </div>
-            <button type="button" data-strategy="TRUE_TREND" role="switch" aria-checked="false" onclick="toggleStrategy(this)" class="glass-btn relative inline-flex items-center justify-start w-14 h-8 shrink-0 rounded-full p-1 self-end sm:self-center">
-              <span class="w-5 h-5 rounded-full bg-lux-muted transition-colors"></span>
-            </button>
-          </article>
-
-          <article class="rounded-xl bg-obsidian-void/90 border border-obsidian-border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-gold-pure transition-colors">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-28 h-16 rounded-lg bg-obsidian-void border border-gold-deep/60 overflow-hidden shrink-0">
-                <svg viewBox="0 0 120 68" class="w-full h-full"><line x1="4" y1="16" x2="116" y2="16" stroke="#FF4D6A" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/><line x1="4" y1="52" x2="116" y2="52" stroke="#16E69A" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/><g class="ai-wave-shift"><path d="M6 20 Q24 58 42 52 T78 16 T114 48" fill="none" stroke="#FFE58F" stroke-width="2"/><path d="M6 26 Q24 62 42 54 T78 20 T114 44" fill="none" stroke="#B88314" stroke-width="1.8" stroke-dasharray="4 2"/><circle cx="42" cy="53" r="4" fill="#16E69A" class="ai-zone-pulse"/><circle cx="78" cy="18" r="4" fill="#FF4D6A" class="ai-zone-pulse"/></g></svg>
-              </div>
-              <div class="flex flex-col gap-0.5 min-w-0">
-                <b class="font-title text-sm font-bold text-gold-bright" data-i18n="s3Title">ستوكاست الانعكاس</b>
-                <small class="font-body text-xs text-lux-muted" data-i18n="s3Sub">تقاطع موجات التشبع %K و %D عند مناطق الانعكاس</small>
-              </div>
-            </div>
-            <button type="button" data-strategy="STOCH_REVERSAL" role="switch" aria-checked="false" onclick="toggleStrategy(this)" class="glass-btn relative inline-flex items-center justify-start w-14 h-8 shrink-0 rounded-full p-1 self-end sm:self-center">
-              <span class="w-5 h-5 rounded-full bg-lux-muted transition-colors"></span>
-            </button>
-          </article>
-
-          <article class="rounded-xl bg-obsidian-void/90 border border-obsidian-border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-gold-pure transition-colors">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-28 h-16 rounded-lg bg-obsidian-void border border-gold-deep/60 overflow-hidden shrink-0">
-                <svg viewBox="0 0 120 68" class="w-full h-full"><rect x="20" y="34" width="6" height="16" fill="#FF4D6A"/><rect x="36" y="30" width="6" height="14" fill="#F5C443"/><rect x="52" y="36" width="6" height="12" fill="#FF4D6A"/><rect x="75" y="18" width="6" height="28" fill="#FFE58F"/><circle cx="78" cy="34" r="18" fill="none" stroke="#F5C443" stroke-width="1.2" stroke-dasharray="5 3" class="ai-radar-spin"/><circle cx="78" cy="34" r="10" fill="none" stroke="#16E69A" stroke-width="1.4" class="ai-zone-pulse"/><line x1="78" y1="8" x2="78" y2="60" stroke="#FFE58F" stroke-width="0.9" opacity="0.6"/><line x1="52" y1="34" x2="104" y2="34" stroke="#FFE58F" stroke-width="0.9" opacity="0.6"/></svg>
-              </div>
-              <div class="flex flex-col gap-0.5 min-w-0">
-                <b class="font-title text-sm font-bold text-gold-bright" data-i18n="s4Title">اصطياد الفرص</b>
-                <small class="font-body text-xs text-lux-muted" data-i18n="s4Sub">رادار التصويب الذكي لاقتناص لحظة الاختراق السعري</small>
-              </div>
-            </div>
-            <button type="button" data-strategy="OPPORTUNITY_SNIPER" role="switch" aria-checked="false" onclick="toggleStrategy(this)" class="glass-btn relative inline-flex items-center justify-start w-14 h-8 shrink-0 rounded-full p-1 self-end sm:self-center">
-              <span class="w-5 h-5 rounded-full bg-lux-muted transition-colors"></span>
-            </button>
-          </article>
-        </div>
       </section>
 
-      <!-- Bot Power Control -->
+      <!-- FIXED RISK & AUTO-STOP TARGETS ($) -->
+      <section id="settings" class="glossy-card rounded-2xl border border-obsidian-border p-5 flex flex-col gap-4">
+        <header class="flex items-center justify-between">
+          <div class="flex flex-col gap-0.5">
+            <h3 class="font-headline text-base font-bold text-gold-bright" data-i18n="settingsTitle">المخاطر الثابتة وإيقاف المسار التلقائي</h3>
+            <p class="font-body text-xs text-lux-muted">قيم ثابتة بالدولار — يقف البوت تلقائياً فور الوصول لأي هدف محدد</p>
+          </div>
+          <span class="material-symbols-outlined text-gold-bright">shield</span>
+        </header>
+
+        <div class="grid grid-cols-2 gap-3">
+          <label class="flex flex-col gap-1">
+            <span class="font-label text-xs text-lux-muted">مبلغ الصفقة الثابت ($)</span>
+            <input id="fixedStake" type="number" value="0" min="0" step="1" dir="ltr" class="w-full h-11 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-gold-bright font-mono text-sm focus:border-gold-bright outline-none">
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="font-label text-xs text-lux-muted">إيقاف عند المسار (عدد الصفقات)</span>
+            <input id="maxTrades" type="number" value="0" min="0" step="1" dir="ltr" class="w-full h-11 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-sm focus:border-gold-bright outline-none">
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="font-label text-xs text-profit-green">هدف إيقاف الربح الثابت ($)</span>
+            <input id="stopProfit" type="number" value="0" min="0" step="1" dir="ltr" class="w-full h-11 px-3 rounded-lg bg-obsidian-void border border-profit-green/40 text-profit-green font-mono text-sm focus:border-profit-green outline-none">
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="font-label text-xs text-loss-red">حد إيقاف الخسارة الثابت ($)</span>
+            <input id="stopLoss" type="number" value="0" min="0" step="1" dir="ltr" class="w-full h-11 px-3 rounded-lg bg-obsidian-void border border-loss-red/40 text-loss-red font-mono text-sm focus:border-loss-red outline-none">
+          </label>
+        </div>
+
+        <button type="button" onclick="saveSettings()" class="glass-btn glass-btn-gold w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg active:scale-95">
+          <span class="material-symbols-outlined">save</span>
+          <span class="font-label text-sm font-bold" data-i18n="saveBtn">حفظ الإعدادات الثابتة</span>
+        </button>
+      </section>
+
+      <!-- BOT POWER CONTROL + STRONG EXECUTE BUTTON -->
       <section class="glossy-card rounded-2xl border border-gold-pure/50 p-5 flex flex-col items-center gap-4 text-center">
         <header class="w-full flex items-center justify-between">
-          <h3 class="font-headline text-base font-bold text-gold-bright" data-i18n="powerSectionTitle">التحكم بالتشغيل (الذئب الملتف)</h3>
+          <h3 class="font-headline text-base font-bold text-gold-bright" data-i18n="powerSectionTitle">التحكم بالتشغيل والتنفيذ القوي</h3>
           <span class="material-symbols-outlined text-gold-bright">bolt</span>
         </header>
 
         <div class="relative w-72 h-72 rounded-full overflow-hidden flex items-center justify-center bg-obsidian-void border-2 border-gold-bright/70 shadow-2xl shadow-gold-pure/30">
-          <img class="wolf-wrap-img absolute inset-0 w-full h-full object-cover scale-110" alt="Coiled Wolf" referrerpolicy="no-referrer">
-          <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/65"></div>
-          <div class="wolf-ring-spin pointer-events-none absolute inset-4 rounded-full border border-dashed border-gold-bright/75"></div>
+          <img class="lion-face-img absolute inset-0 w-full h-full object-cover scale-105" alt="وجه الأسد شبل التداول" referrerpolicy="no-referrer">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/60"></div>
+          <div class="lion-ring-spin pointer-events-none absolute inset-4 rounded-full border border-dashed border-gold-bright/75"></div>
           <div id="wolfScanLine" class="scan-line-bot hidden"></div>
 
           <button id="power" type="button" onclick="startSystem()" class="glass-btn relative z-10 w-32 h-32 rounded-full text-gold-bright flex flex-col items-center justify-center gap-1 hover:scale-105 active:scale-95">
             <span class="material-symbols-outlined text-3xl">power_settings_new</span>
-            <span id="powerText" class="font-label text-sm font-bold" data-i18n="powerStart">تشغيل البوت</span>
+            <span id="powerText" class="font-label text-sm font-bold" data-i18n="powerStart">تشغيل شبل التداول</span>
           </button>
         </div>
 
         <p id="status" class="font-body text-sm text-lux-muted" data-i18n="botIdleStatus">
-          البوت جاهز — صل السيرفر واضغط تشغيل البوت لبدء التنفيذ عبر السيرفر
+          البوت جاهز — اضغط تشغيل ليمسح الأزواج ويُبقي الصوت نشطاً
         </p>
 
-        <button type="button" onclick="onTradeOutcome('WIN', 0)" class="glass-btn inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-gold-bright active:scale-95">
-          <span class="material-symbols-outlined">pets</span>
-          <span class="font-label text-xs font-semibold" data-i18n="testWinBtn">اختبار فوز الصفقة (نغمة الربح + عواء الذئب)</span>
+        <!-- STRONG EXECUTE ORDER BUTTON -->
+        <button type="button" onclick="triggerExecuteOrderButton()" class="glass-btn execute-power-btn w-full h-14 px-5 inline-flex items-center justify-center gap-3 rounded-xl active:scale-95">
+          <span class="material-symbols-outlined text-2xl text-gold-bright">bolt</span>
+          <span class="font-headline text-base font-bold">دخول الصفقة الآن — تنفيذ قوي (مع صوت)</span>
+        </button>
+
+        <button type="button" onclick="onTradeOutcome('WIN', 0)" class="glass-btn w-full h-11 px-4 inline-flex items-center justify-center gap-2 rounded-lg text-profit-green active:scale-95">
+          <span class="material-symbols-outlined">volume_up</span>
+          <span class="font-label text-xs font-bold" data-i18n="testWinBtn">اختبار الربح (الأسد الحقيقي يركض ويقرب ويفتح فمه ويعوي)</span>
         </button>
       </section>
 
@@ -698,8 +482,8 @@
       <section id="tradeLog" class="glossy-card rounded-2xl border border-obsidian-border p-5 flex flex-col gap-3">
         <header class="flex items-center justify-between">
           <div class="flex flex-col gap-0.5">
-            <h3 class="font-headline text-base font-bold text-gold-bright" data-i18n="logTitle">سجل تنفيذ الصفقات والمدير</h3>
-            <p class="font-body text-xs text-lux-muted" data-i18n="logSub">يُصدر نغمة عند الدخول، ونغمة الربح + العواء عند فوز الصفقة فقط</p>
+            <h3 class="font-headline text-base font-bold text-gold-bright" data-i18n="logTitle">سجل تنفيذ الصفقات</h3>
+            <p class="font-body text-xs text-lux-muted" data-i18n="logSub">صوت عند التنفيذ، والأسد الحقيقي يركض ويعوي عند الربح فقط</p>
           </div>
           <span id="tradeCountBadge" class="px-3 py-1 rounded-full bg-gold-pure/15 border border-gold-pure/45 font-mono text-xs text-gold-bright tabular-nums">0</span>
         </header>
@@ -712,42 +496,136 @@
         </div>
       </section>
 
-      <!-- SERVER-DRIVEN EMBEDDED PLATFORM VIEWPORT -->
-      <section id="platformEntry" class="glossy-card rounded-2xl border border-gold-bright/65 p-5 flex flex-col gap-4">
+      <!-- TRADING PLATFORM + FLOATING LION OVER QUOTEX (PiP) + SECOND BROWSER -->
+      <section id="tradingPlatformSection" class="glossy-card rounded-2xl border border-gold-bright/65 p-5 flex flex-col gap-4">
         <header class="flex items-center justify-between">
           <div class="flex flex-col gap-0.5">
-            <h3 class="font-headline text-base font-bold gold-foil-text" data-i18n="platTitle">نافذة المنصة (تعمل عبر السيرفر)</h3>
-            <p class="font-body text-xs text-lux-muted" data-i18n="platSub">تعرض بث أو بوابة السيرفر داخل البوت؛ والسيرفر هو الذي ينفذ الصفقات على المنصة</p>
+            <h3 class="font-headline text-base font-bold gold-foil-text" data-i18n="platTitle">البث ودخول المنصة (متصفح ثاني + أسد عائم)</h3>
+            <p class="font-body text-xs text-lux-muted" data-i18n="platSub">افتح كيو تكس في متصفح ثاني وثبّت الأسد العائم فوق المنصة والشموع</p>
           </div>
-          <span class="material-symbols-outlined text-gold-bright">open_in_browser</span>
+          <span class="material-symbols-outlined text-gold-bright">live_tv</span>
         </header>
 
-        <div class="flex items-center justify-between gap-2">
-          <button type="button" onclick="loadServerPlatformFrame()" class="glass-btn glass-btn-gold flex-1 h-11 px-4 inline-flex items-center justify-center gap-2 rounded-lg text-gold-bright active:scale-95">
-            <span class="material-symbols-outlined">picture_in_picture_alt</span>
-            <span class="font-label text-sm font-bold" data-i18n="openServerViewBtn">تشغيل نافذة السيرفر هنا</span>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button type="button" onclick="openPlatformInSecondBrowser()" class="glass-btn glass-btn-gold h-12 px-4 inline-flex items-center justify-center gap-2 rounded-lg active:scale-95">
+            <span class="material-symbols-outlined">open_in_new</span>
+            <span class="font-label text-xs font-bold">دخول المنصة (متصفح ثاني + بقاء المسح)</span>
           </button>
-          <button type="button" onclick="togglePlatformFullscreen()" class="glass-btn h-11 px-4 rounded-lg text-gold-bright text-xs font-bold" data-i18n="fullscreenBtn">تكبير</button>
+
+          <button type="button" onclick="toggleFloatingLionPiP()" class="glass-btn h-12 px-4 inline-flex items-center justify-center gap-2 rounded-lg text-profit-green active:scale-95">
+            <span class="material-symbols-outlined">picture_in_picture_alt</span>
+            <span class="font-label text-xs font-bold">تثبيت الأسد العائم فوق كيو تكس</span>
+          </button>
         </div>
 
-        <div id="platformFrameBox" class="relative w-full h-[460px] rounded-xl overflow-hidden border border-gold-pure/40 bg-obsidian-void flex items-center justify-center">
-          <div id="platformPlaceholder" class="flex flex-col items-center text-center gap-2 p-6">
-            <span class="material-symbols-outlined text-4xl text-gold-pure">dns</span>
-            <p class="font-headline text-sm font-bold text-gold-bright" data-i18n="platWaitTitle">نافذة المنصة تنتظر رابط السيرفر</p>
-            <p class="font-body text-xs text-lux-muted max-w-sm" data-i18n="platWaitSub">أدخل «رابط نافذة المنصة عبر السيرفر» بالأعلى واضغط تشغيل لفتح المنصة هنا وتنفيذ الأوامر عبر السيرفر</p>
+        <button type="button" onclick="openServerStreamInsideBot()" class="glass-btn w-full h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg text-gold-bright text-xs font-bold active:scale-95">
+          <span class="material-symbols-outlined text-base">live_tv</span>
+          <span>عرض بث السيرفر الحي هنا داخل البوت</span>
+        </button>
+
+        <div id="platformFrameBox" class="hidden relative w-full h-[420px] rounded-xl overflow-hidden border border-gold-pure/40 bg-obsidian-void flex-col">
+          <div class="flex items-center justify-between px-3 py-2 bg-obsidian-card border-b border-obsidian-border">
+            <span class="font-body text-xs text-gold-bright">شاشة البث الحي من السيرفر</span>
+            <button type="button" onclick="closeServerStream()" class="px-2.5 py-0.5 rounded bg-obsidian-void border border-obsidian-border text-xs text-lux-muted">إغلاق</button>
           </div>
-          <iframe id="platformIframe" title="Server Platform Viewport" class="hidden w-full h-full border-0" allow="clipboard-read; clipboard-write; fullscreen" referrerpolicy="no-referrer"></iframe>
+          <iframe id="platformIframe" title="بث السيرفر" class="w-full flex-1 border-0" allow="clipboard-read; clipboard-write; fullscreen" referrerpolicy="no-referrer"></iframe>
+        </div>
+      </section>
+
+      <!-- LAST SECTION: PRIVATE OWNER PRIVACY SETTINGS -->
+      <section id="privateOwnerSection" class="glossy-card rounded-2xl border border-gold-pure/40 p-5 flex flex-col gap-4">
+        <header class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-gold-bright">lock</span>
+            <h3 class="font-headline text-base font-bold gold-foil-text" data-i18n="privacyTitle">إعدادات الخصوصية (للمالك فقط)</h3>
+          </div>
+          <span id="ownerStateBadge" class="px-2.5 py-0.5 rounded-full bg-obsidian-void border border-obsidian-border font-mono text-[10px] text-lux-muted">LOCKED</span>
+        </header>
+
+        <div id="ownerLockView" class="flex flex-col gap-3">
+          <p class="font-body text-xs text-lux-muted">
+            قسم سري خاص بالمالك فقط (إعدادات السيرفر، الرابط الحي، الحسابات المتداولة، إعادة التشغيل والإطفاء). الرمز الافتراضي: 0000
+          </p>
+          <div class="flex gap-2">
+            <input id="ownerPinInput" type="password" placeholder="••••" dir="ltr" class="flex-1 h-11 px-4 rounded-lg bg-obsidian-void border border-obsidian-border text-gold-bright font-mono text-center text-lg tracking-widest focus:border-gold-bright outline-none">
+            <button type="button" onclick="unlockOwnerVault()" class="glass-btn glass-btn-gold h-11 px-5 rounded-lg font-label text-sm font-bold">دخول</button>
+          </div>
+        </div>
+
+        <div id="ownerUnlockedView" class="hidden flex-col gap-4 pt-2 border-t border-obsidian-border">
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btnDemoAccount" onclick="setAccountMode('DEMO')" class="glass-btn glass-btn-active h-10 rounded-xl font-label text-xs font-bold">حساب ديمو (DEMO)</button>
+            <button type="button" id="btnRealAccount" onclick="setAccountMode('REAL')" class="glass-btn h-10 rounded-xl font-label text-xs font-bold text-lux-muted">حساب حقيقي (REAL)</button>
+          </div>
+
+          <div class="flex flex-col gap-2.5 bg-obsidian-void/80 p-3.5 rounded-xl border border-obsidian-border">
+            <b class="font-title text-xs text-gold-bright">إعدادات السيرفر والرابط الحي (خاصة بك فقط)</b>
+            <input id="serverApiUrl" type="url" placeholder="رابط السيرفر: https://your-server.com" dir="ltr" class="w-full h-10 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-gold-bright font-mono text-xs outline-none">
+            <input id="serverWsUrl" type="url" placeholder="رابط البث الحي: wss://your-server.com/ws" dir="ltr" class="w-full h-10 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-xs outline-none">
+            <input id="liveStreamUrlInput" type="url" placeholder="الرابط الحي للمنصة / البث: https://your-server.com/platform" dir="ltr" class="w-full h-10 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-gold-bright font-mono text-xs outline-none">
+            <input id="ownerAdminKey" type="password" placeholder="مفتاح صلاحيات المالك (Admin Key)" dir="ltr" class="w-full h-10 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-xs outline-none">
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="connectServer()" class="glass-btn glass-btn-gold h-10 rounded-lg text-xs font-bold">اتصال بالسيرفر</button>
+              <button type="button" onclick="disconnectServer()" class="glass-btn h-10 rounded-lg text-xs font-bold text-loss-red">قطع الاتصال</button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2 bg-obsidian-void/80 p-3.5 rounded-xl border border-obsidian-border">
+            <b class="font-title text-xs text-gold-bright">تسمية وتعديل الاستراتيجية الواحدة</b>
+            <input id="editStratName" type="text" placeholder="اسم الاستراتيجية" class="w-full h-10 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text text-xs outline-none">
+            <input id="editStratDesc" type="text" placeholder="وصف وشروط الاستراتيجية" class="w-full h-10 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text text-xs outline-none">
+            <button type="button" onclick="applyCustomStrategy()" class="glass-btn h-10 rounded-lg text-xs font-bold text-gold-bright">حفظ الاستراتيجية</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="adminRestartBot()" class="glass-btn h-10 rounded-lg text-xs font-bold text-gold-bright inline-flex items-center justify-center gap-1">
+              <span class="material-symbols-outlined text-base">restart_alt</span><span>إعادة تشغيل البوت</span>
+            </button>
+            <button type="button" onclick="adminShutdownBot()" class="glass-btn h-10 rounded-lg text-xs font-bold text-loss-red inline-flex items-center justify-center gap-1">
+              <span class="material-symbols-outlined text-base">power_off</span><span>إطفاء كامل</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-2 bg-obsidian-void/80 p-3.5 rounded-xl border border-obsidian-border">
+            <div class="flex items-center justify-between">
+              <b class="font-title text-xs text-gold-bright">الحسابات المتداولة على البوت</b>
+              <span id="ownerAccountsCount" class="font-mono text-xs text-profit-green">0</span>
+            </div>
+            <div id="ownerAccountsList" class="flex flex-col gap-2 text-xs text-lux-muted">
+              <div class="p-3 rounded-lg bg-obsidian-card border border-obsidian-border text-center">لا توجد حسابات مسجلة حتى يتصل السيرفر</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 pt-2 border-t border-obsidian-border">
+            <input id="newOwnerPinInput" type="password" placeholder="تعيين رمز خصوصية جديد" dir="ltr" class="flex-1 h-10 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-xs outline-none">
+            <button type="button" onclick="saveNewOwnerPin()" class="glass-btn h-10 px-4 rounded-lg text-xs font-bold text-gold-bright">تحديث</button>
+          </div>
+          <button type="button" onclick="lockOwnerVault()" class="glass-btn h-10 rounded-lg text-xs font-bold text-lux-muted">قفل إعدادات الخصوصية</button>
         </div>
       </section>
 
     </main>
 
     <footer class="text-center py-4 flex flex-col items-center gap-1">
-      <span class="font-label text-sm font-bold gold-foil-text">Oscar MF AI — أوسكار إم إف</span>
-      <p class="font-body text-xs text-lux-muted">GitHub Pages Client UI © 2026 — Server-Connected Architecture</p>
+      <span class="font-label text-sm font-bold gold-foil-text">شبل التداول</span>
+      <p class="font-body text-xs text-lux-muted">شبل التداول © 2026 — GitHub Pages</p>
     </footer>
 
   </div>
+
+  <!-- REAL PHOTOREALISTIC RUNNING & WIDE-OPEN-MOUTH ROARING LION OVERLAY (Runs Above Browser!) -->
+  <div id="lionVictoryOverlay" class="hidden pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/75 backdrop-blur-sm">
+    <div id="victoryRoarBanner" class="opacity-0 mb-4 px-6 py-2 rounded-full bg-obsidian-card/95 border-2 border-gold-bright text-gold-bright font-display text-xl font-bold shadow-2xl">
+      زئير الأسد الحقيقي! صفقة رابحة 🦁🔥
+    </div>
+    <div id="victoryRealLionBox" class="w-80 h-64 sm:w-[460px] sm:h-[360px] rounded-2xl overflow-hidden border-4 border-gold-bright shadow-[0_0_60px_rgba(245,196,67,0.95)] bg-obsidian-void">
+      <img id="victoryRealLionImg" class="w-full h-full object-cover object-center" alt="أسد حقيقي يركض ويزأر" referrerpolicy="no-referrer">
+    </div>
+  </div>
+
+  <!-- Hidden Canvas & Video for Picture-in-Picture Floating Lion Over Quotex -->
+  <canvas id="pipLionCanvas" width="420" height="240" class="hidden"></canvas>
+  <video id="pipLionVideo" class="hidden" muted playsinline autoplay></video>
 
   <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 pointer-events-none z-50 px-5 py-3 rounded-xl backdrop-blur-md bg-obsidian-elevated/95 border border-gold-bright text-lux-text font-body text-sm transition-all duration-200 shadow-xl shadow-black/80"></div>
 
@@ -755,174 +633,42 @@
     (function () {
       'use strict';
 
-      var WOLF_HEAD_URL = 'https://lh3.googleusercontent.com/aida/ALJJyrDFixcQUoHp8Dm8zFhjfZOYVGhQEYlMOR9b-GtqFdx7mswsOtfCa6bNahW3NovJ5uWYtzbtzgxW-IW-bn_Zo1GkGqs1GQqba9Y2ZPWFuWIThjJWZdnm1uMLGPl5gioRfh-DqVPe8-rvnP22uHgOu_caVA9PQPFop7JB1x8n2Re3dIbP3vLLF3FhGxx37j1cH0QuFIiIFq5jz6SqMUAwsoZdzIZJVXhrN_G_c7LsJnRz13ZLVqVNeGKT';
-      var WOLF_WRAP_URL = 'https://lh3.googleusercontent.com/aida/ALJJyrA2_kaPxxRguCbiG4PS9fk6jhkYV5jwfsSndfzD2FZUGrRLbpjKy_xUaeHc-nuaYqZDvv2a7kGzvT3jINuyW4g-Gi9ITbeZZtMEjz14S7uIftbUuFmW1rz41x9p5YuFliai7rqACBs6wn0YDGX5OlI9e0jywhu47PNc9kPjfMLeu7lDfvCPKehjW3DxzAz4Tin6JcxrzWDAK3yLjNdI2PcUev8KgZ5SlrvbQxoJkImkQB0zRVHsDhyq';
-      var MANAGER_URL = 'https://lh3.googleusercontent.com/aida/ALJJyrChRQk1CP-LvntgjGRffu8NqA4MJ0m47AcYMMbqhgic5KvLNA4qnSajKKpCUvTCYQGR9D2MHRVfDFlEbiSgcvX7jqYA5f2kHPwspQoB2FzJ2qsUsR6Kw-wBlS9X-LHC96tYNpMHQYZeqtCBVVbxiqyKzo888xpEcLnlVA2kVqRLZ_f8Csd3PMftZzvoFsFQq5RG4y7x5hTF0nGp4OcyI0VqFKq2jSxVLxCqUWTCQEU4v0yeU4wQSD1HqQ';
-      var FALLBACK_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#0A0A0D"/><polygon points="12,12 24,26 16,36" fill="#F5C443"/><polygon points="52,12 40,26 48,36" fill="#F5C443"/><polygon points="16,30 32,18 48,30 40,50 32,56 24,50" fill="#18150F" stroke="#FFE58F" stroke-width="2"/></svg>');
+      var LION_FACE_URL = 'https://upload.wikimedia.org/wikipedia/commons/4/47/African_Lion_Panthera_leo_Male_Pittsburgh_2800px_adjusted.jpg';
+      var LION_FACE_ALT_URL = 'https://upload.wikimedia.org/wikipedia/commons/e/eb/Lion_%28Panthera_leo%29_male_6y_%28cropped%29.jpg';
+      var LION_RUN_URL = 'https://upload.wikimedia.org/wikipedia/commons/5/52/Lion_male.jpg';
+      var LION_ROAR_OPEN_URL = 'https://upload.wikimedia.org/wikipedia/commons/2/2c/Roaring_lion_%28Unsplash%29.jpg';
+      var FALLBACK_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#0A0A0D"/><circle cx="40" cy="40" r="30" fill="#B88314"/><text x="40" y="48" font-size="30" text-anchor="middle">🦁</text></svg>');
 
-      function bindImages(selector, srcUrl) {
-        document.querySelectorAll(selector).forEach(function (img) {
-          img.src = srcUrl;
-          img.onerror = function () { img.onerror = null; img.src = FALLBACK_SVG; };
-        });
+      function setImgSafe(img, url) {
+        if (!img) return;
+        img.src = url;
+        img.onerror = function () { img.onerror = null; img.src = FALLBACK_SVG; };
       }
-      bindImages('.wolf-head-img', WOLF_HEAD_URL);
-      bindImages('.wolf-wrap-img', WOLF_WRAP_URL);
-      bindImages('.manager-img', MANAGER_URL);
 
-      var currentLang = 'ar';
-      var I18N = {
-        ar: {
-          brandTitle: 'أوسكار إم إف AI',
-          brandSub: 'واجهة GitHub',
-          disconnected: 'غير متصل',
-          connected: 'متصل بالسيرفر',
-          heroDesc: 'واجهة GitHub متصلة بسيرفرك — تبقى الأرقام 0.00 في الديمو والحقيقي حتى يستجيب السيرفر',
-          wolfReady: 'الذئب في وضعية الاستعداد',
-          kpiTitle: 'لوحة المعلومات الحية',
-          awaitingServer: 'بانتظار ربط السيرفر',
-          profitLabel: 'صافي الأرباح',
-          stratCountLabel: 'الاستراتيجيات المفعلة',
-          riskLabel: 'مستوى المخاطرة',
-          navServer: 'السيرفر',
-          navCandles: 'الشموع',
-          navScanner: 'الماسح',
-          navStrategies: 'الاستراتيجيات',
-          navPlatform: 'المنصة',
-          serverTitle: 'ربط السيرفر والمنصة (GitHub Bridge)',
-          serverSub: 'اختر نوع الحساب (ديمو / حقيقي) وأدخل عنوان السيرفر المتصل بالمنصة',
-          demoAcc: 'حساب ديمو (DEMO)',
-          realAcc: 'حساب حقيقي (REAL)',
-          serverApiLabel: 'رابط السيرفر (HTTPS REST API)',
-          serverWsLabel: 'رابط البث الحي (WebSocket WSS — اختياري للتحديث اللحظي)',
-          serverPlatformLabel: 'رابط نافذة المنصة عبر السيرفر (Server Platform View URL)',
-          connectBtn: 'اتصال بالسيرفر والمنصة',
-          disconnectBtn: 'قطع',
-          candlesTitle: 'تصوير الشيفرا وحركة الذئب بين الشموع',
-          candlesSub: 'التصوير مركز على الشموع وشموع الصفقة فقط',
-          engineReady: 'محرك الشموع جاهز للتشغيل',
-          entryToneBtn: 'نغمة الدخول',
-          winToneBtn: 'نغمة الربح',
-          scannerTitle: 'ماسح الأزواج والتنفيذ عبر السيرفر',
-          scannerSub: 'يدخل على الزوج، ينتظر انتهاء الشمعة، ويرسل أمر التنفيذ للسيرفر',
-          stopped: 'متوقف',
-          scannerIdleMsg: 'اربط السيرفر واضغط «تشغيل البوت» ليبدأ مسح الأزواج وإرسال أوامر التنفيذ عند إغلاق الشمعة',
-          settingsTitle: 'إدارة رأس المال والمخاطر',
-          capInputLabel: 'رصيد الحساب المسحوب من السيرفر ($)',
-          riskInputLabel: 'نسبة المخاطرة %',
-          maxTradesLabel: 'الحد الأقصى للصفقات',
-          dailyLossLabel: 'حد الخسارة اليومي %',
-          riskLevelTitle: 'مستوى إدارة المخاطر',
-          saveBtn: 'حفظ الإعدادات',
-          strategiesTitle: 'صفقات المدير والاستراتيجيات الذكية',
-          strategiesSub: 'نسخ صفقات المدير + الاستراتيجيات الأربع بالذكاء الاصطناعي',
-          managerTitle: 'نسخ صفقات المدير (VIP)',
-          managerSub: 'نسخ إشارات المدير عبر السيرفر فور تفعيلها',
-          copyMultLabel: 'مضاعف النسخ:',
-          managerSigLabel: 'إشارات المدير المستلمة:',
-          s1Title: 'استراتيجية الأوردر بلوك',
-          s1Sub: 'رصد ارتداد السعر من مناطق السيولة الذهبية',
-          s2Title: 'الاتجاه الصحيح',
-          s2Sub: 'تتبع القمم والقيعان وتصفية الإشارات المعاكسة',
-          s3Title: 'ستوكاست الانعكاس',
-          s3Sub: 'تقاطع موجات التشبع %K و %D عند مناطق الانعكاس',
-          s4Title: 'اصطياد الفرص',
-          s4Sub: 'رادار التصويب الذكي لاقتناص لحظة الاختراق السعري',
-          powerSectionTitle: 'التحكم بالتشغيل (الذئب الملتف)',
-          powerStart: 'تشغيل البوت',
-          powerRunning: 'البوت يعمل 24/7',
-          botIdleStatus: 'البوت جاهز — صل السيرفر واضغط تشغيل البوت لبدء التنفيذ عبر السيرفر',
-          testWinBtn: 'اختبار فوز الصفقة (نغمة الربح + عواء الذئب)',
-          logTitle: 'سجل تنفيذ الصفقات والمدير',
-          logSub: 'يُصدر نغمة عند الدخول، ونغمة الربح + العواء عند فوز الصفقة فقط',
-          noTradesMsg: '0 صفقات مسجلة — ينفذ السيرفر الصفقات وتظهر نتائجها هنا',
-          platTitle: 'نافذة المنصة (تعمل عبر السيرفر)',
-          platSub: 'تعرض بث أو بوابة السيرفر داخل البوت؛ والسيرفر هو الذي ينفذ الصفقات على المنصة',
-          openServerViewBtn: 'تشغيل نافذة السيرفر هنا',
-          fullscreenBtn: 'تكبير',
-          platWaitTitle: 'نافذة المنصة تنتظر رابط السيرفر',
-          platWaitSub: 'أدخل «رابط نافذة المنصة عبر السيرفر» بالأعلى واضغط تشغيل لفتح المنصة هنا وتنفيذ الأوامر عبر السيرفر'
-        },
-        en: {
-          brandTitle: 'Oscar MF AI',
-          brandSub: 'GitHub Client UI',
-          disconnected: 'Disconnected',
-          connected: 'Server Connected',
-          heroDesc: 'GitHub Pages UI linked to your Server — Demo & Real balances stay $0.00 until server responds',
-          wolfReady: 'Wolf Standing By',
-          kpiTitle: 'Live Telemetry',
-          awaitingServer: 'Awaiting Server Link',
-          profitLabel: 'Net Profit',
-          stratCountLabel: 'Active Strategies',
-          riskLabel: 'Risk Level',
-          navServer: 'Server',
-          navCandles: 'Candles',
-          navScanner: 'Scanner',
-          navStrategies: 'Strategies',
-          navPlatform: 'Platform',
-          serverTitle: 'Server & Platform Bridge (GitHub)',
-          serverSub: 'Select Demo or Real account and enter your execution server URL',
-          demoAcc: 'Demo Account (DEMO)',
-          realAcc: 'Real Account (REAL)',
-          serverApiLabel: 'Server API URL (HTTPS)',
-          serverWsLabel: 'Live Stream WebSocket (WSS — Optional)',
-          serverPlatformLabel: 'Server Platform View URL (Embedded in Bot)',
-          connectBtn: 'Connect Server & Platform',
-          disconnectBtn: 'Disconnect',
-          candlesTitle: 'Candle Cipher & Wolf Movement',
-          candlesSub: 'Cipher beam scans strictly across trade candles',
-          engineReady: 'Candle engine ready',
-          entryToneBtn: 'Entry Tone',
-          winToneBtn: 'Win Tone',
-          scannerTitle: 'Pair Scanner & Server Execution',
-          scannerSub: 'Locks pair, waits for candle close, dispatches execution order to server',
-          stopped: 'Stopped',
-          scannerIdleMsg: 'Connect your server and press Start Bot to begin scanning pairs & candle-close execution',
-          settingsTitle: 'Capital & Risk Management',
-          capInputLabel: 'Server Account Balance ($)',
-          riskInputLabel: 'Risk %',
-          maxTradesLabel: 'Max Trades',
-          dailyLossLabel: 'Daily Loss Limit %',
-          riskLevelTitle: 'Risk Tier',
-          saveBtn: 'Save Settings',
-          strategiesTitle: 'Manager Trades & AI Strategies',
-          strategiesSub: 'VIP Manager Copy + 4 AI-Animated Strategies',
-          managerTitle: 'Copy Manager Trades (VIP)',
-          managerSub: 'Mirrors manager signals via server when enabled',
-          copyMultLabel: 'Copy Multiplier:',
-          managerSigLabel: 'Manager Signals:',
-          s1Title: 'Order Block Strategy',
-          s1Sub: 'Detects institutional liquidity bounces',
-          s2Title: 'True Trend',
-          s2Sub: 'Follows structure highs/lows & filters counter-signals',
-          s3Title: 'Stochastic Reversal',
-          s3Sub: 'Overbought/oversold %K & %D crossover reversals',
-          s4Title: 'Opportunity Sniper',
-          s4Sub: 'AI radar targeting high-probability breakouts',
-          powerSectionTitle: 'Bot Power Core (Coiled Wolf)',
-          powerStart: 'Start Bot',
-          powerRunning: 'Bot Active 24/7',
-          botIdleStatus: 'Ready — Connect your server and press Start Bot to execute via server',
-          testWinBtn: 'Test Winning Trade (Win Tone + Wolf Howl)',
-          logTitle: 'Trade & Manager Execution Log',
-          logSub: 'Entry tone on order; Win tone + Wolf howl only on WIN',
-          noTradesMsg: '0 trades logged — server execution results will appear here',
-          platTitle: 'Platform Viewport (Server-Driven)',
-          platSub: 'Displays your server stream inside the bot while your server executes trades',
-          openServerViewBtn: 'Open Server View Here',
-          fullscreenBtn: 'Expand',
-          platWaitTitle: 'Platform Viewport Waiting for Server URL',
-          platWaitSub: 'Enter the Server Platform View URL above and launch to render it inside the bot'
-        }
-      };
+      document.querySelectorAll('.lion-face-img').forEach(function (img) { setImgSafe(img, LION_FACE_URL); });
+      document.querySelectorAll('.lion-face-alt').forEach(function (img) { setImgSafe(img, LION_FACE_ALT_URL); });
+      setImgSafe(document.getElementById('candleLionImg'), LION_FACE_URL);
 
-      var PAIRS = ['EUR/USD', 'GBP/USD', 'XAU/USD', 'USD/JPY', 'EUR/JPY', 'AUD/USD'];
+      var STANDARD_PAIRS = [
+        'EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'USD/CAD', 'NZD/USD',
+        'EUR/GBP', 'EUR/JPY', 'GBP/JPY', 'AUD/JPY', 'EUR/AUD', 'GBP/CHF',
+        'XAU/USD', 'XAG/USD', 'BTC/USD', 'ETH/USD'
+      ];
+      var OTC_PAIRS = [
+        'EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'USD/CHF OTC', 'AUD/USD OTC',
+        'USD/CAD OTC', 'NZD/USD OTC', 'EUR/GBP OTC', 'EUR/JPY OTC', 'GBP/JPY OTC',
+        'AUD/JPY OTC', 'EUR/AUD OTC', 'USD/BRL OTC', 'USD/INR OTC', 'USD/PKR OTC',
+        'USD/TRY OTC', 'USD/IDR OTC', 'USD/MXN OTC', 'XAU/USD OTC', 'BTC/USD OTC'
+      ];
+
+      var activeMarketFile = 'STANDARD';
+      var activeTimeframeMins = 1;
       var pairIndex = 0;
       var scannerState = 'IDLE';
       var scanTicks = 0;
-      var plannedPair = PAIRS[0];
+      var plannedPair = STANDARD_PAIRS[0];
       var plannedDirection = 'BUY';
-      var lastSec = -1;
+      var lastTriggerKey = '';
 
       var accountMode = 'DEMO';
       var serverConnected = false;
@@ -930,758 +676,43 @@
       var serverSocket = null;
       var running = false;
       var engineTimer = null;
-      var wolfMoveTimer = null;
-      var wolfPosStep = 0;
-      var wolfBusy = false;
+      var lionMoveTimer = null;
+      var lionPosStep = 0;
+      var lionBusy = false;
+      var lionRoaringOnCandles = false;
       var audioCtx = null;
+      var keepAliveSource = null;
+      var wakeLockObj = null;
       var toastTimer = null;
       var tradeCount = 0;
-      var managerSignalsCount = 0;
-      var copyMultiplier = '1x';
-
-      var candleHeights = [34, 52, 46, 68, 60, 74, 42, 82, 70, 92, 64, 56, 78, 88, 50, 95, 72, 62, 84, 90, 58, 76, 86, 68];
-
-      function updateCapitalLabelMode() {
-        var titleEl = document.getElementById('capitalLabelTitle');
-        var modeTag = document.getElementById('modeHeaderTag');
-        if (modeTag) modeTag.textContent = accountMode;
-        if (titleEl) {
-          if (currentLang === 'ar') {
-            titleEl.textContent = (accountMode === 'DEMO') ? 'رصيد الحساب (DEMO)' : 'رصيد الحساب الحقيقي (REAL)';
-          } else {
-            titleEl.textContent = (accountMode === 'DEMO') ? 'Account Balance (DEMO)' : 'Real Balance (REAL)';
-          }
-        }
-      }
-
-      window.toggleLanguage = function () {
-        currentLang = (currentLang === 'ar') ? 'en' : 'ar';
-        document.documentElement.lang = currentLang;
-        document.documentElement.dir = (currentLang === 'ar') ? 'rtl' : 'ltr';
-        document.getElementById('langSwitchBtn').textContent = (currentLang === 'ar') ? 'EN' : 'عربي';
-        var dict = I18N[currentLang];
-        document.querySelectorAll('[data-i18n]').forEach(function (el) {
-          var key = el.getAttribute('data-i18n');
-          if (dict[key]) el.textContent = dict[key];
-        });
-        document.getElementById('connectionPillText').textContent = serverConnected ? dict.connected : dict.disconnected;
-        document.getElementById('powerText').textContent = running ? dict.powerRunning : dict.powerStart;
-        updateCapitalLabelMode();
-      };
-
-      function initCandles() {
-        var chart = document.getElementById('candles');
-        if (!chart) return;
-        chart.innerHTML = '';
-        candleHeights.forEach(function (h, i) {
-          var wrap = document.createElement('div');
-          wrap.className = 'relative flex flex-col items-center justify-end h-full flex-1';
-
-          var wick = document.createElement('div');
-          wick.className = 'w-[1.5px] ' + (i % 4 === 0 ? 'bg-loss-red/70' : 'bg-gold-bright/70');
-          wick.style.height = Math.min(118, h + 16) + 'px';
-          wick.style.position = 'absolute';
-          wick.style.bottom = '0px';
-
-          var bar = document.createElement('div');
-          bar.dataset.candleIndex = String(i);
-          bar.className = 'candle-bar relative z-10 w-2.5 rounded-sm ' + (i % 4 === 0 ? 'bg-loss-red' : 'bg-gold-pure');
-          bar.style.height = h + 'px';
-          bar.style.animationDelay = (i * 0.08) + 's';
-
-          wrap.appendChild(wick);
-          wrap.appendChild(bar);
-          chart.appendChild(wrap);
-        });
-      }
-      initCandles();
-
-      function highlightTradeCandle(idx) {
-        document.querySelectorAll('#candles [data-candle-index]').forEach(function (bar, i) {
-          if (i === idx) {
-            bar.classList.add('trade-candle-active', 'bg-profit-green');
-            bar.classList.remove('bg-loss-red', 'bg-gold-pure');
-          } else {
-            bar.classList.remove('trade-candle-active', 'bg-profit-green');
-            bar.classList.add(i % 4 === 0 ? 'bg-loss-red' : 'bg-gold-pure');
-          }
-        });
-      }
-
-      function moveWolfBetweenCandles(targetIndex) {
-        var wolf = document.getElementById('candleWolfTracker');
-        var readout = document.getElementById('candleCipherReadout');
-        if (!wolf) return;
-        var idx = (typeof targetIndex === 'number') ? targetIndex : (wolfPosStep % candleHeights.length);
-        wolfPosStep = idx + 1;
-        var pct = 4 + (idx / (candleHeights.length - 1)) * 92;
-        var h = candleHeights[idx] || 60;
-        var topPx = Math.max(26, 128 - h);
-        wolf.style.left = pct.toFixed(1) + '%';
-        wolf.style.top = topPx + 'px';
-        if (readout && running) {
-          readout.textContent = 'CANDLE #' + (idx + 1) + ' • ' + plannedPair + ' • ' + accountMode;
-        }
-      }
-
-      function renderPairChips() {
-        var wrap = document.getElementById('pairChipsWrap');
-        if (!wrap) return;
-        wrap.innerHTML = '';
-        PAIRS.forEach(function (pair) {
-          var chip = document.createElement('div');
-          var isSelected = running && pair === plannedPair;
-          chip.className = 'px-2 py-1.5 rounded-lg border text-center font-mono text-[11px] transition-all ' +
-            (isSelected ? 'bg-gold-pure/25 border-gold-bright text-gold-bright font-bold shadow-md shadow-gold-pure/30' : 'bg-obsidian-void border-obsidian-border text-lux-muted');
-          chip.textContent = pair;
-          wrap.appendChild(chip);
-        });
-      }
-      renderPairChips();
-
-      function updateClock() {
-        var el = document.getElementById('liveClock');
-        if (el) el.textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
-      }
-      updateClock();
-      setInterval(updateClock, 1000);
-
-      function getAudioCtx() {
-        var Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return null;
-        if (!audioCtx) audioCtx = new Ctx();
-        if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
-        return audioCtx;
-      }
-
-      window.playEntryTone = function () {
-        var ctx = getAudioCtx();
-        if (!ctx) return;
-        var now = ctx.currentTime;
-        [587.33, 880.0].forEach(function (freq, idx) {
-          var osc = ctx.createOscillator(), gain = ctx.createGain(), t = now + idx * 0.11;
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, t);
-          gain.gain.setValueAtTime(0.001, t);
-          gain.gain.linearRampToValueAtTime(0.24, t + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.3);
-        });
-      };
-
-      window.playWinTone = function () {
-        var ctx = getAudioCtx();
-        if (!ctx) return;
-        var now = ctx.currentTime;
-        [523.25, 659.25, 783.99, 1046.5].forEach(function (freq, idx) {
-          var osc = ctx.createOscillator(), gain = ctx.createGain(), t = now + idx * 0.08;
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, t);
-          gain.gain.setValueAtTime(0.001, t);
-          gain.gain.linearRampToValueAtTime(0.22, t + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.5);
-        });
-      };
-
-      function playNaturalWolfHowl() {
-        var ctx = getAudioCtx();
-        if (!ctx) return;
-        var now = ctx.currentTime;
-
-        var delay = ctx.createDelay(), feedback = ctx.createGain(), reverbFilter = ctx.createBiquadFilter();
-        delay.delayTime.value = 0.24;
-        feedback.gain.value = 0.28;
-        reverbFilter.type = 'lowpass';
-        reverbFilter.frequency.value = 950;
-        delay.connect(reverbFilter);
-        reverbFilter.connect(feedback);
-        feedback.connect(delay);
-        reverbFilter.connect(ctx.destination);
-
-        var bufferSize = Math.floor(ctx.sampleRate * 2.2);
-        var noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        var output = noiseBuffer.getChannelData(0);
-        var lastOut = 0;
-        for (var i = 0; i < bufferSize; i++) {
-          var white = Math.random() * 2 - 1;
-          output[i] = (lastOut + (0.04 * white)) / 1.04;
-          lastOut = output[i];
-        }
-
-        var breath = ctx.createBufferSource();
-        breath.buffer = noiseBuffer;
-        var breathFilter = ctx.createBiquadFilter();
-        breathFilter.type = 'bandpass';
-        breathFilter.frequency.setValueAtTime(520, now);
-        breathFilter.frequency.exponentialRampToValueAtTime(900, now + 0.5);
-        breathFilter.frequency.exponentialRampToValueAtTime(380, now + 2.1);
-        breathFilter.Q.value = 2.5;
-        var breathGain = ctx.createGain();
-        breathGain.gain.setValueAtTime(0.001, now);
-        breathGain.gain.linearRampToValueAtTime(0.09, now + 0.25);
-        breathGain.gain.exponentialRampToValueAtTime(0.001, now + 2.1);
-        breath.connect(breathFilter);
-        breathFilter.connect(breathGain);
-        breathGain.connect(ctx.destination);
-        breathGain.connect(delay);
-
-        var fund = ctx.createOscillator(), harm2 = ctx.createOscillator(), harm3 = ctx.createOscillator();
-        var vibrato = ctx.createOscillator(), vibratoGain = ctx.createGain();
-        var vocalFormant = ctx.createBiquadFilter(), masterGain = ctx.createGain();
-
-        fund.type = 'triangle';
-        harm2.type = 'sine';
-        harm3.type = 'sawtooth';
-
-        fund.frequency.setValueAtTime(165, now);
-        fund.frequency.exponentialRampToValueAtTime(425, now + 0.48);
-        fund.frequency.linearRampToValueAtTime(405, now + 1.15);
-        fund.frequency.exponentialRampToValueAtTime(225, now + 2.12);
-
-        harm2.frequency.setValueAtTime(330, now);
-        harm2.frequency.exponentialRampToValueAtTime(850, now + 0.48);
-        harm2.frequency.linearRampToValueAtTime(810, now + 1.15);
-        harm2.frequency.exponentialRampToValueAtTime(450, now + 2.12);
-
-        harm3.frequency.setValueAtTime(167, now);
-        harm3.frequency.exponentialRampToValueAtTime(429, now + 0.48);
-        harm3.frequency.linearRampToValueAtTime(408, now + 1.15);
-        harm3.frequency.exponentialRampToValueAtTime(227, now + 2.12);
-
-        vibrato.frequency.setValueAtTime(4.8, now);
-        vibratoGain.gain.setValueAtTime(6.5, now);
-        vibrato.connect(vibratoGain);
-        vibratoGain.connect(fund.frequency);
-        vibratoGain.connect(harm3.frequency);
-
-        vocalFormant.type = 'lowpass';
-        vocalFormant.frequency.setValueAtTime(620, now);
-        vocalFormant.frequency.exponentialRampToValueAtTime(1250, now + 0.45);
-        vocalFormant.frequency.exponentialRampToValueAtTime(520, now + 2.12);
-        vocalFormant.Q.value = 2.4;
-
-        var sawTrim = ctx.createGain();
-        sawTrim.gain.value = 0.25;
-        var harm2Trim = ctx.createGain();
-        harm2Trim.gain.value = 0.35;
-
-        masterGain.gain.setValueAtTime(0.001, now);
-        masterGain.gain.linearRampToValueAtTime(0.36, now + 0.28);
-        masterGain.gain.setValueAtTime(0.33, now + 1.1);
-        masterGain.gain.exponentialRampToValueAtTime(0.001, now + 2.15);
-
-        fund.connect(vocalFormant);
-        harm2.connect(harm2Trim);
-        harm2Trim.connect(vocalFormant);
-        harm3.connect(sawTrim);
-        sawTrim.connect(vocalFormant);
-        vocalFormant.connect(masterGain);
-        masterGain.connect(ctx.destination);
-        masterGain.connect(delay);
-
-        breath.start(now); fund.start(now); harm2.start(now); harm3.start(now); vibrato.start(now);
-        breath.stop(now + 2.16); fund.stop(now + 2.18); harm2.stop(now + 2.18); harm3.stop(now + 2.18); vibrato.stop(now + 2.18);
-      }
-
-      function triggerWinWolfSequence() {
-        if (wolfBusy) return;
-        wolfBusy = true;
-        var wolf = document.getElementById('realWolfActor');
-        var mouthEnergy = document.getElementById('wolfMouthEnergy');
-        var poseLabel = document.getElementById('wolfPoseLabel');
-        var howlBubble = document.getElementById('howlBubble');
-        var wave = document.getElementById('wolfWave');
-        if (!wolf || !poseLabel) { wolfBusy = false; return; }
-
-        window.playWinTone();
-        wolf.classList.remove('real-wolf-idle', 'real-wolf-howling');
-        void wolf.offsetWidth;
-        wolf.classList.add('real-wolf-running');
-        poseLabel.textContent = (currentLang === 'ar') ? 'الذئب يركض احتفالاً بالربح!' : 'Wolf sprinting on WIN!';
-
-        setTimeout(function () {
-          wolf.classList.remove('real-wolf-running');
-          void wolf.offsetWidth;
-          wolf.classList.add('real-wolf-howling');
-          poseLabel.textContent = 'عووووو! WIN';
-          if (mouthEnergy) { mouthEnergy.classList.remove('howl-mouth-flash'); void mouthEnergy.offsetWidth; mouthEnergy.classList.add('howl-mouth-flash'); }
-          if (howlBubble) { howlBubble.classList.remove('howl-bubble-active'); void howlBubble.offsetWidth; howlBubble.classList.add('howl-bubble-active'); }
-          if (wave) { wave.classList.remove('wolf-wave-active'); void wave.offsetWidth; wave.classList.add('wolf-wave-active'); }
-          playNaturalWolfHowl();
-        }, 1500);
-
-        setTimeout(function () {
-          wolf.classList.remove('real-wolf-howling');
-          wolf.classList.add('real-wolf-idle');
-          poseLabel.textContent = I18N[currentLang].wolfReady;
-          wolfBusy = false;
-        }, 3650);
-      }
-
-      function appendTradeRow(trade) {
-        var list = document.getElementById('tradeLogList');
-        var empty = document.getElementById('emptyTradePlaceholder');
-        var badge = document.getElementById('tradeCountBadge');
-        if (!list) return;
-        if (empty) empty.remove();
-
-        tradeCount += 1;
-        if (badge) badge.textContent = String(tradeCount);
-
-        var row = document.createElement('div');
-        row.className = 'rounded-xl bg-obsidian-void/90 border border-obsidian-border px-4 py-3 flex items-center justify-between gap-2';
-
-        var left = document.createElement('div');
-        left.className = 'flex flex-col gap-0.5';
-        var title = document.createElement('strong');
-        title.className = 'font-mono text-xs text-gold-bright';
-        title.textContent = (trade.pair || 'ASSET') + ' • ' + (trade.direction || 'TRADE') + ' [' + (trade.accountMode || accountMode) + ']';
-        var sub = document.createElement('span');
-        sub.className = 'font-body text-[11px] text-lux-muted';
-        sub.textContent = (trade.note || 'Server') + ' • ' + (trade.time || new Date().toLocaleTimeString('en-GB'));
-        left.appendChild(title);
-        left.appendChild(sub);
-
-        var right = document.createElement('span');
-        if (trade.status === 'PENDING') {
-          right.className = 'font-mono text-[11px] font-bold text-gold-bright';
-          right.textContent = 'SENT TO SERVER';
-        } else {
-          var isWin = trade.status === 'WIN';
-          right.className = 'font-mono text-xs font-bold ' + (isWin ? 'text-profit-green' : 'text-loss-red');
-          var amt = Number(trade.profit || 0);
-          right.textContent = (isWin ? '+$' : '-$') + Math.abs(amt).toFixed(2);
-        }
-        row.appendChild(left);
-        row.appendChild(right);
-        list.prepend(row);
-      }
-
-      window.onTradeOutcome = function (status, profitDelta) {
-        getAudioCtx();
-        if (status === 'WIN') {
-          triggerWinWolfSequence();
-          if (Number.isFinite(profitDelta) && profitDelta > 0) {
-            var el = document.getElementById('profitStat');
-            if (el) {
-              var next = Number(el.dataset.val || 0) + profitDelta;
-              el.dataset.val = String(next);
-              el.textContent = '$' + next.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            }
-          }
-          notify(currentLang === 'ar' ? 'صفقة رابحة! نغمة الربح + عواء الذئب' : 'Winning trade! Win tone + Wolf howl');
-        } else {
-          notify(currentLang === 'ar' ? 'صفقة منتهية بدون ربح' : 'Trade closed without profit');
-        }
-      };
-
-      window.setAccountMode = function (mode) {
-        accountMode = (mode === 'REAL') ? 'REAL' : 'DEMO';
-        var btnDemo = document.getElementById('btnDemoAccount');
-        var btnReal = document.getElementById('btnRealAccount');
-        if (accountMode === 'DEMO') {
-          btnDemo.classList.add('glass-btn-active', 'text-gold-bright');
-          btnDemo.classList.remove('text-lux-muted');
-          btnReal.classList.remove('glass-btn-active', 'text-gold-bright');
-          btnReal.classList.add('text-lux-muted');
-        } else {
-          btnReal.classList.add('glass-btn-active', 'text-gold-bright');
-          btnReal.classList.remove('text-lux-muted');
-          btnDemo.classList.remove('glass-btn-active', 'text-gold-bright');
-          btnDemo.classList.add('text-lux-muted');
-        }
-        updateCapitalLabelMode();
-        resetBalancesToZero();
-        if (serverConnected) {
-          sendCommandToServer({ type: 'SWITCH_ACCOUNT', accountMode: accountMode });
-        }
-        notify((currentLang === 'ar' ? 'تم تحديد: ' : 'Selected: ') + accountMode);
-      };
-
-      function resetBalancesToZero() {
-        document.getElementById('capitalStat').textContent = '$0.00';
-        document.getElementById('capital').value = '0';
-        var prof = document.getElementById('profitStat');
-        prof.dataset.val = '0';
-        prof.textContent = '$0.00';
-      }
-
-      function applyServerAccountData(data) {
-        var bal = Number(data && data.balance);
-        if (!Number.isFinite(bal)) return;
-        var profit = Number(data && data.profit ? data.profit : 0);
-        if (data.accountMode === 'DEMO' || data.accountMode === 'REAL') {
-          accountMode = data.accountMode;
-          updateCapitalLabelMode();
-        }
-        document.getElementById('capitalStat').textContent = '$' + bal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        document.getElementById('capital').value = bal.toFixed(2);
-        var prof = document.getElementById('profitStat');
-        prof.dataset.val = String(profit);
-        prof.textContent = '$' + profit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        document.getElementById('accountBadgeType').textContent = accountMode + ' • SYNCED';
-        if (data.streamUrl) {
-          document.getElementById('serverPlatformUrl').value = data.streamUrl;
-          window.loadServerPlatformFrame();
-        }
-      }
-
-      function parseValidUrl(raw, protocols) {
-        try {
-          var u = new URL(raw);
-          return protocols.indexOf(u.protocol) !== -1 ? u : null;
-        } catch (err) { return null; }
-      }
-
-      function handleServerMessage(msg) {
-        if (!msg || typeof msg !== 'object') return;
-        if (msg.type === 'ACCOUNT_SYNC' || msg.balance !== undefined) {
-          applyServerAccountData(msg);
-        } else if (msg.type === 'MANAGER_TRADE') {
-          managerSignalsCount += 1;
-          document.getElementById('managerSignalStatus').textContent = String(managerSignalsCount);
-          window.playEntryTone();
-          appendTradeRow({ pair: msg.pair, direction: msg.direction, status: msg.status || 'PENDING', profit: msg.profit || 0, accountMode: msg.accountMode || accountMode, note: 'Manager VIP' });
-          if (msg.status === 'WIN' || msg.status === 'LOSS') window.onTradeOutcome(msg.status, Number(msg.profit || 0));
-        } else if (msg.type === 'TRADE_RESULT') {
-          highlightTradeCandle(-1);
-          document.getElementById('tradeCandleBadge').classList.add('hidden');
-          appendTradeRow(msg);
-          window.onTradeOutcome(msg.status, Number(msg.profit || 0));
-        }
-      }
-
-      function sendCommandToServer(payload) {
-        if (serverSocket && serverSocket.readyState === 1) {
-          try { serverSocket.send(JSON.stringify(payload)); } catch (err) {}
-        }
-        if (serverApiBase) {
-          fetch(serverApiBase.replace(/\/$/, '') + '/api/command', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          }).catch(function () {});
-        }
-      }
-
-      window.connectServer = async function () {
-        var apiRaw = document.getElementById('serverApiUrl').value.trim();
-        var wsRaw = document.getElementById('serverWsUrl').value.trim();
-        var apiUrl = parseValidUrl(apiRaw, ['https:', 'http:']);
-        if (!apiUrl) {
-          notify(currentLang === 'ar' ? 'أدخل رابط سيرفر HTTPS صالحاً' : 'Enter a valid HTTPS server URL');
-          return;
-        }
-        serverApiBase = apiUrl.origin + apiUrl.pathname.replace(/\/$/, '');
-
-        if (wsRaw) {
-          var wsUrl = parseValidUrl(wsRaw, ['wss:', 'ws:']);
-          if (wsUrl) {
-            if (serverSocket) serverSocket.close();
-            serverSocket = new WebSocket(wsUrl.href);
-            serverSocket.onmessage = function (e) {
-              try { handleServerMessage(JSON.parse(e.data)); } catch (err) {}
-            };
-          }
-        }
-
-        try {
-          var res = await fetch(serverApiBase + '/api/connect', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ accountMode: accountMode })
-          });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          var data = await res.json();
-          serverConnected = true;
-          document.getElementById('connectionDot').classList.remove('bg-loss-red');
-          document.getElementById('connectionDot').classList.add('bg-profit-green');
-          document.getElementById('connectionPillText').textContent = I18N[currentLang].connected;
-          applyServerAccountData(data);
-          notify(currentLang === 'ar' ? 'تم الاتصال بالسيرفر وسحب البيانات' : 'Server connected & synced');
-        } catch (err) {
-          serverConnected = false;
-          resetBalancesToZero();
-          notify(currentLang === 'ar' ? 'تعذر الاتصال بالسيرفر — الأرقام تبقى 0.00' : 'Server unreachable — balances remain $0.00');
-        }
-      };
-
-      window.disconnectServer = function () {
-        serverConnected = false;
-        serverApiBase = '';
-        if (serverSocket) { serverSocket.close(); serverSocket = null; }
-        resetBalancesToZero();
-        document.getElementById('connectionDot').classList.add('bg-loss-red');
-        document.getElementById('connectionDot').classList.remove('bg-profit-green');
-        document.getElementById('connectionPillText').textContent = I18N[currentLang].disconnected;
-        document.getElementById('accountBadgeType').textContent = I18N[currentLang].awaitingServer;
-        notify(currentLang === 'ar' ? 'تم قطع الاتصال وتصفير الرصيد' : 'Disconnected and reset to $0.00');
-      };
-
-      window.loadServerPlatformFrame = function () {
-        var raw = document.getElementById('serverPlatformUrl').value.trim();
-        var parsed = parseValidUrl(raw, ['https:', 'http:']);
-        if (!parsed) {
-          notify(currentLang === 'ar' ? 'أدخل رابط نافذة المنصة عبر السيرفر' : 'Enter a valid Server Platform URL');
-          return;
-        }
-        document.getElementById('platformPlaceholder').classList.add('hidden');
-        var iframe = document.getElementById('platformIframe');
-        iframe.classList.remove('hidden');
-        iframe.src = parsed.href;
-        notify(currentLang === 'ar' ? 'تم تحميل نافذة السيرفر داخل البوت' : 'Server platform viewport loaded');
-      };
-
-      window.togglePlatformFullscreen = function () {
-        var box = document.getElementById('platformFrameBox');
-        if (!box) return;
-        if (box.classList.contains('fixed')) {
-          box.className = 'relative w-full h-[460px] rounded-xl overflow-hidden border border-gold-pure/40 bg-obsidian-void flex items-center justify-center';
-        } else {
-          box.className = 'fixed inset-4 z-50 rounded-xl overflow-hidden border-2 border-gold-bright bg-obsidian-void shadow-2xl flex items-center justify-center';
-        }
-      };
-
-      function getActiveStrategies() {
-        var list = [];
-        document.querySelectorAll('#strategies [role="switch"].on').forEach(function (el) {
-          list.push(el.getAttribute('data-strategy'));
-        });
-        return list;
-      }
-
-      function pickNextBestPair() {
-        pairIndex = (pairIndex + 1) % PAIRS.length;
-        plannedPair = PAIRS[pairIndex];
-        plannedDirection = (pairIndex % 2 === 0) ? 'BUY' : 'SELL';
-        renderPairChips();
-        sendCommandToServer({ type: 'SELECT_PAIR', pair: plannedPair, accountMode: accountMode });
-      }
-
-      function dispatchOrderToServerOnClose() {
-        window.playEntryTone();
-        var cIdx = wolfPosStep % candleHeights.length;
-        highlightTradeCandle(cIdx);
-        moveWolfBetweenCandles(cIdx);
-        var tBadge = document.getElementById('tradeCandleBadge');
-        if (tBadge) {
-          tBadge.classList.remove('hidden');
-          tBadge.textContent = '#' + (cIdx + 1) + ' ' + plannedPair;
-        }
-
-        sendCommandToServer({
-          type: 'EXECUTE_ORDER',
-          pair: plannedPair,
-          direction: plannedDirection,
-          accountMode: accountMode,
-          riskPercent: Number(document.getElementById('risk').value) || 0,
-          strategies: getActiveStrategies(),
-          copyMultiplier: copyMultiplier
-        });
-
-        appendTradeRow({
-          pair: plannedPair,
-          direction: plannedDirection,
-          status: 'PENDING',
-          accountMode: accountMode,
-          note: (currentLang === 'ar') ? 'أُرسل للسيرفر عند إغلاق الشمعة' : 'Dispatched on candle close'
-        });
-        notify((currentLang === 'ar' ? 'نغمة الدخول! أُرسل أمر ' : 'Entry tone! Dispatched ') + plannedDirection + ' • ' + plannedPair);
-      }
-
-      function updateScannerUI() {
-        if (!running) return;
-        var sec = new Date().getSeconds();
-        var rem = 60 - sec;
-        if (rem === 60) rem = 0;
-        var remFmt = '00:' + String(rem).padStart(2, '0');
-        var pct = Math.round((sec / 60) * 100);
-
-        document.getElementById('candleCountdown').textContent = remFmt;
-        document.getElementById('candleProgressBar').style.width = pct + '%';
-        var phaseBadge = document.getElementById('scannerPhaseBadge');
-        var annEl = document.getElementById('scannerAnnouncement');
-        var pairLabel = document.getElementById('activePairLabel');
-        var cycleLabel = document.getElementById('engineCycleLabel');
-        var activeStrats = getActiveStrategies().length;
-
-        if (scannerState === 'SCANNING') {
-          scanTicks += 1;
-          if (scanTicks >= 3) {
-            pickNextBestPair();
-            scannerState = 'WAIT_CANDLE';
-            scanTicks = 0;
-          } else {
-            var sp = PAIRS[(pairIndex + scanTicks) % PAIRS.length];
-            phaseBadge.textContent = (currentLang === 'ar') ? 'مسح الأزواج' : 'Scanning Pairs';
-            annEl.textContent = (currentLang === 'ar') ? ('الذئب يتحرك بين الشموع لفحص ' + sp + '...') : ('Wolf scanning candles for ' + sp + '...');
-            pairLabel.textContent = sp + ' • SCAN';
-          }
-        } else if (scannerState === 'WAIT_CANDLE') {
-          var dirTxt = (currentLang === 'ar') ? (plannedDirection === 'BUY' ? 'شراء (BUY)' : 'بيع (SELL)') : plannedDirection;
-          phaseBadge.textContent = (currentLang === 'ar') ? 'انتظار إغلاق الشمعة' : 'Wait Candle Close';
-          annEl.textContent = (currentLang === 'ar')
-            ? ('تم الدخول على ' + plannedPair + ' — سوف أنفذ صفقة ' + dirTxt + ' بعد انتهاء الشمعة (' + remFmt + ')')
-            : ('Locked ' + plannedPair + ' — Executing ' + dirTxt + ' on candle close (' + remFmt + ')');
-          pairLabel.textContent = plannedPair + ' • ' + accountMode;
-          cycleLabel.textContent = plannedPair + ' • STRAT:' + activeStrats;
-
-          if (sec === 0 && lastSec !== 0) {
-            dispatchOrderToServerOnClose();
-            scannerState = 'IN_TRADE_CANDLE';
-          }
-        } else if (scannerState === 'IN_TRADE_CANDLE') {
-          phaseBadge.textContent = (currentLang === 'ar') ? 'شمعة الصفقة نشطة' : 'Trade Candle Active';
-          annEl.textContent = (currentLang === 'ar')
-            ? ('الصفقة لدى السيرفر على ' + plannedPair + ' — الانتقال لزوج ثانٍ بعد (' + remFmt + ')')
-            : ('Order active on ' + plannedPair + ' — Next pair in (' + remFmt + ')');
-          pairLabel.textContent = plannedPair + ' • ACTIVE';
-          if (sec === 0 && lastSec !== 0) {
-            highlightTradeCandle(-1);
-            document.getElementById('tradeCandleBadge').classList.add('hidden');
-            scannerState = 'SCANNING';
-            scanTicks = 0;
-          }
-        }
-        lastSec = sec;
-      }
-
-      window.toggleStrategy = function (button) {
-        if (!button) return;
-        var isOn = button.classList.toggle('on');
-        button.setAttribute('aria-checked', String(isOn));
-        var thumb = button.querySelector('span');
-        if (thumb) {
-          if (isOn) {
-            button.classList.remove('justify-start');
-            button.classList.add('justify-end');
-            thumb.classList.remove('bg-lux-muted');
-            thumb.classList.add('bg-gold-bright');
-          } else {
-            button.classList.remove('justify-end');
-            button.classList.add('justify-start');
-            thumb.classList.remove('bg-gold-bright');
-            thumb.classList.add('bg-lux-muted');
-          }
-        }
-        document.getElementById('strategyCount').textContent = String(getActiveStrategies().length);
-      };
-
-      window.selectCopyRatio = function (button, ratio) {
-        if (!button || !button.parentElement) return;
-        copyMultiplier = ratio;
-        button.parentElement.querySelectorAll('button').forEach(function (b) {
-          b.classList.remove('glass-btn-active', 'text-gold-bright');
-          b.classList.add('text-lux-muted');
-        });
-        button.classList.remove('text-lux-muted');
-        button.classList.add('glass-btn-active', 'text-gold-bright');
-      };
-
-      window.saveSettings = function () {
-        var risk = Number(document.getElementById('risk').value);
-        var maxTrades = Number(document.getElementById('maxTrades').value);
-        var dailyLoss = Number(document.getElementById('dailyLoss').value);
-        if (!Number.isFinite(risk) || risk < 0 || risk > 10 ||
-            !Number.isInteger(maxTrades) || maxTrades < 0 || maxTrades > 20 ||
-            !Number.isFinite(dailyLoss) || dailyLoss < 0 || dailyLoss > 100) {
-          notify(currentLang === 'ar' ? 'تحقق من قيم المخاطرة' : 'Invalid risk settings');
-          return;
-        }
-        try {
-          localStorage.setItem('oscarMfRiskConfig', JSON.stringify({ risk: risk, maxTrades: maxTrades, dailyLoss: dailyLoss }));
-        } catch (err) {}
-        document.getElementById('riskStat').textContent = risk + '%';
-        document.getElementById('riskLevel').textContent = risk + '%';
-        notify(currentLang === 'ar' ? 'تم حفظ الإعدادات' : 'Settings saved');
-      };
+      var sessionProfit = 0;
+      var ownerPin = '0000';
+      var currentLang = 'ar';
 
       try {
-        var savedCfg = localStorage.getItem('oscarMfRiskConfig');
-        if (savedCfg) {
-          var parsedCfg = JSON.parse(savedCfg);
-          if (parsedCfg && Number.isFinite(Number(parsedCfg.risk))) {
-            document.getElementById('risk').value = parsedCfg.risk;
-            document.getElementById('maxTrades').value = parsedCfg.maxTrades || 0;
-            document.getElementById('dailyLoss').value = parsedCfg.dailyLoss || 0;
-            document.getElementById('riskStat').textContent = parsedCfg.risk + '%';
-            document.getElementById('riskLevel').textContent = parsedCfg.risk + '%';
-          }
+        var storedPin = localStorage.getItem('shiblTradingPin');
+        if (storedPin) ownerPin = storedPin;
+        var savedStrat = localStorage.getItem('shiblMainStrategy');
+        if (savedStrat) {
+          var stObj = JSON.parse(savedStrat);
+          if (stObj.name) document.getElementById('mainStratName').textContent = stObj.name;
+          if (stObj.desc) document.getElementById('mainStratDesc').textContent = stObj.desc;
+        }
+        var savedRisk = localStorage.getItem('shiblFixedRisk');
+        if (savedRisk) {
+          var rObj = JSON.parse(savedRisk);
+          document.getElementById('fixedStake').value = rObj.fixedStake || 0;
+          document.getElementById('maxTrades').value = rObj.maxTrades || 0;
+          document.getElementById('stopProfit').value = rObj.stopProfit || 0;
+          document.getElementById('stopLoss').value = rObj.stopLoss || 0;
+          document.getElementById('stakeStat').textContent = '$' + Number(rObj.fixedStake || 0).toFixed(2);
         }
       } catch (err) {}
 
-      window.startSystem = function () {
-        getAudioCtx();
-        running = !running;
-        var power = document.getElementById('power');
-        var text = document.getElementById('powerText');
-        var wolfScan = document.getElementById('wolfScanLine');
-
-        if (running) {
-          scannerState = 'SCANNING';
-          scanTicks = 0;
-          lastSec = new Date().getSeconds();
-          if (wolfScan) wolfScan.classList.remove('hidden');
-          power.classList.add('bot-running-ring', 'text-profit-green');
-          power.classList.remove('text-gold-bright');
-          text.textContent = I18N[currentLang].powerRunning;
-          updateScannerUI();
-          clearInterval(engineTimer);
-          clearInterval(wolfMoveTimer);
-          engineTimer = setInterval(updateScannerUI, 1000);
-          wolfMoveTimer = setInterval(function () { moveWolfBetweenCandles(); }, 650);
-          notify(currentLang === 'ar' ? 'تم تشغيل البوت — مسح الأزواج نشط' : 'Bot started — scanning pairs');
-        } else {
-          clearInterval(engineTimer);
-          clearInterval(wolfMoveTimer);
-          engineTimer = null;
-          wolfMoveTimer = null;
-          scannerState = 'IDLE';
-          highlightTradeCandle(-1);
-          renderPairChips();
-          if (wolfScan) wolfScan.classList.add('hidden');
-          power.classList.remove('bot-running-ring', 'text-profit-green');
-          power.classList.add('text-gold-bright');
-          text.textContent = I18N[currentLang].powerStart;
-          document.getElementById('scannerPhaseBadge').textContent = I18N[currentLang].stopped;
-          document.getElementById('scannerAnnouncement').textContent = I18N[currentLang].scannerIdleMsg;
-          notify(currentLang === 'ar' ? 'تم إيقاف البوت' : 'Bot stopped');
-        }
-      };
-
-      window.goTo = function (id, button) {
-        var target = document.getElementById(id);
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        document.querySelectorAll('nav button').forEach(function (b) {
-          b.classList.remove('glass-btn-active', 'text-gold-bright');
-          b.classList.add('text-lux-muted');
-        });
-        if (button) {
-          button.classList.remove('text-lux-muted');
-          button.classList.add('glass-btn-active', 'text-gold-bright');
-        }
-      };
-
-      function notify(message) {
-        var toast = document.getElementById('toast');
-        if (!toast) return;
-        toast.textContent = message;
-        toast.classList.remove('translate-y-24', 'opacity-0');
-        toast.classList.add('translate-y-0', 'opacity-100');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () {
-          toast.classList.remove('translate-y-0', 'opacity-100');
-          toast.classList.add('translate-y-24', 'opacity-0');
-        }, 3000);
-      }
-    })();
-  </script>
-</body>
-</html>
+      var I18N = {
+        ar: {
+          brandTitle: 'شبل التداول', brandSub: 'التداول الذكي', disconnected: 'غير متصل', connected: 'متصل بالسيرفر',
+          heroDesc: 'أسد حقيقي — يركض فوق المتصفح والشموع ويقترب على الشاشة ويفتح فمه ويعوي عند الربح',
+          lionReady: 'الأسد الحقيقي يراقب السوق باستمرار', kpiTitle: 'لوحة المعلومات الحية', awaitingServer: 'الأرقام: 0.00',
+          profitLabel: 'صافي الأرباح', tfStatLabel: 'فريم التداول', stakeStatLabel: 'مبلغ الصفقة الثابت',
+          navCandles: 'الشموع', navScanner: 'الأزواج', navRisk: 'المخاطر', navPlatform: 'المنصة', navPrivacy
