@@ -505,7 +505,12 @@
           </div>
           <span class="material-symbols-outlined text-gold-bright">live_tv</span>
         </header>
-
+        <button
+  type="button"
+  onclick="connectDeriv()"
+  class="glass-btn glass-btn-gold h-10 rounded-lg text-xs font-bold">
+  تسجيل الدخول إلى Deriv
+        </button>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <button type="button" onclick="openPlatformInSecondBrowser()" class="glass-btn glass-btn-gold h-12 px-4 inline-flex items-center justify-center gap-2 rounded-lg active:scale-95">
             <span class="material-symbols-outlined">open_in_new</span>
@@ -626,6 +631,95 @@
   <!-- Hidden Canvas & Video for Picture-in-Picture Floating Lion Over Quotex -->
   <canvas id="pipLionCanvas" width="420" height="240" class="hidden"></canvas>
   <video id="pipLionVideo" class="hidden" muted playsinline autoplay></video>
+const DERIV_API_BASE =
+  "https://api-quotex9-5.onrender.com";
+
+const DERIV_FRONTEND_ORIGIN =
+  "https://api-quotex8-3.onrender.com";
+
+let derivSessionId = null;
+
+window.connectDeriv = function () {
+  const popup = window.open(
+    DERIV_API_BASE + "/deriv/login",
+    "DerivLogin",
+    "width=520,height=720"
+  );
+
+  if (!popup) {
+    notify("اسمح بفتح النوافذ المنبثقة لتسجيل الدخول");
+  }
+};
+
+window.addEventListener("message", async function (event) {
+  if (event.origin !== DERIV_API_BASE) return;
+
+  const data = event.data || {};
+
+  if (data.type !== "SHIBL_DERIV_AUTH" || !data.sessionId) {
+    return;
+  }
+
+  derivSessionId = data.sessionId;
+
+  try {
+    const response = await fetch(
+      DERIV_API_BASE + "/api/deriv/status",
+      {
+        headers: {
+          Authorization: "Bearer " + derivSessionId
+        }
+      }
+    );
+
+    if (!response.ok) throw new Error("Session check failed");
+
+    const status = await response.json();
+
+    if (status.connected) {
+      notify("تم ربط حساب Deriv بنجاح");
+      document.getElementById("connectionPillText").textContent =
+        "Deriv متصل";
+
+      document.getElementById("connectionDot").classList.remove(
+        "bg-loss-red"
+      );
+
+      document.getElementById("connectionDot").classList.add(
+        "bg-profit-green"
+      );
+    }
+  } catch (error) {
+    derivSessionId = null;
+    notify("فشل التحقق من اتصال Deriv");
+  }
+});
+
+window.getDerivAccounts = async function () {
+  if (!derivSessionId) {
+    notify("سجل الدخول إلى Deriv أولاً");
+    return;
+  }
+
+  const response = await fetch(
+    DERIV_API_BASE + "/api/deriv/accounts",
+    {
+      headers: {
+        Authorization: "Bearer " + derivSessionId
+      }
+    }
+  );
+
+  if (!response.ok) {
+    notify("تعذر جلب بيانات حساب Deriv");
+    return;
+  }
+
+  const accounts = await response.json();
+
+  console.log("Deriv accounts received");
+  notify("تم استلام بيانات حسابات Deriv");
+};
 
   <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 pointer-events-none z-50 px-5 py-3 rounded-xl backdrop-blur-md bg-obsidian-elevated/95 border border-gold-bright text-lux-text font-body text-sm transition-all duration-200 shadow-xl shadow-black/80"></div>
 
