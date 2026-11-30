@@ -1,54 +1,79 @@
 
 import os
 import time
-import json
 import asyncio
 import logging
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Optional, Any
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from pyquotex.stable_api import Quotex
 
-# ==========================================
-# SHIBL API - QUOTEX MARKET DATA SERVER
-# ==========================================
 
-logging.basicConfig(level=logging.INFO)
+# ==================================================
+# SHIBL API
+# ==================================================
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+)
+
 log = logging.getLogger("SHIBL")
 
-EMAIL = os.getenv("QUOTEX_EMAIL", "").strip()
-PASSWORD = os.getenv("QUOTEX_PASSWORD", "").strip()
+APP_NAME = "SHIBL API"
+APP_VERSION = "2.1.0"
+
+QUOTEX_EMAIL = os.getenv("QUOTEX_EMAIL", "").strip()
+QUOTEX_PASSWORD = os.getenv("QUOTEX_PASSWORD", "").strip()
 
 DEFAULT_ASSET = os.getenv("DEFAULT_ASSET", "EURUSD_otc")
 DEFAULT_PERIOD = int(os.getenv("DEFAULT_PERIOD", "60"))
 
-client: Optional[Quotex] = None
+ALLOWED_PERIODS = {
+    5, 15, 30, 60, 120, 300, 600,
+    900, 1800, 3600
+}
+
+# ==================================================
+# GLOBAL STATE
+# ==================================================
+
+client: Optional[Any] = None
+
 connected = False
 connecting = False
 connection_error = None
+last_connection_time = None
 
 connection_lock = asyncio.Lock()
 candle_lock = asyncio.Lock()
-websocket_clients = set()
 
-# ==========================================
-# CONNECTION
-# ==========================================
+background_task = None
 
-async def connect_quotex():
-    global client, connected, connecting, connection_error
+
+# ==================================================
+# QUOTEX CONNECTION
+# ==================================================
+
+async def connect_quotex() -> bool:
+    global client
+    global connected
+    global connecting
+    global connection_error
+    global last_connection_time
 
     async with connection_lock:
-        if connected and client:
+
+        if connected and client is not None:
             try:
                 if await client.check_connect():
                     return True
             except Exception:
-                pass
+                connected = False
 
         if connecting:
             return False
@@ -56,100 +81,145 @@ async def connect_quotex():
         connecting = True
 
         try:
-            if not EMAIL or not PASSWORD:
+
+            if not QUOTEX_EMAIL or not QUOTEX_PASSWORD:
                 raise RuntimeError(
-                    "QUOTEX_EMAIL or QUOTEX_PASSWORD is missing"
+                    "Missing QUOTEX_EMAIL or QUOTEX_PASSWORD"
                 )
 
-            if client:
+            if client is not None:
                 try:
                     await client.close()
                 except Exception:
                     pass
 
             client = Quotex(
-                email=EMAIL,
-                password=PASSWORD,
-                lang="en",
-                user_data_dir="/tmp/shibl_browser"
+                email=QUOTEX_EMAIL,
+                password=QUOTEX_PASSWORD,
+                lang="en"
             )
 
             # DEMO ACCOUNT ONLY
             client.account_is_demo = 1
 
-            ok, message = await client.connect()
+            result = await client.connect()
 
-            if not ok:
-                raise ConnectionError(str(message))
-
-            connected = await client.check_connect()
-
-            if not connected:
+            if not isinstance(result, tuple) or len(result) < 1:
                 raise ConnectionError(
-                    "Quotex authentication was not confirmed"
+                    "Unexpected Quotex connection response"
                 )
 
+            success = result[0]
+
+            if not success:
+                message = result[1] if len(result) > 1 else "Login failed"
+                raise ConnectionError(str(message))
+
+            if not await client.check_connect():
+                raise ConnectionError(
+                    "Connection was not confirmed"
+                )
+
+            connected = True
             connection_error = None
-            log.info("Quotex DEMO connection established")
+            last_connection_time = time.time()
+
+            log.info("Quotex connected successfully")
 
             return True
 
         except Exception as exc:
+
             connected = False
             connection_error = str(exc)
+
             log.exception("Quotex connection failed")
+
             return False
 
         finally:
             connecting = False
 
 
-async def connection_worker():
+# ==================================================
+# CONNECTION MONITOR
+# ==================================================
+
+async def connection_monitor():
+
     delay = 5
 
     while True:
+
         try:
+
             if not connected:
+
                 success = await connect_quotex()
-                delay = 5 if success else min(delay * 2, 60)
+
+                if success:
+                    delay = 5
+                else:
+                    delay = min(delay * 2, 60)
+
             else:
-                try:
-                    if not await client.check_connect():
-                        raise ConnectionError("Connection lost")
-                except Exception:
-                    global connected
-                    connected = False
+
+                if client is None:
+                    raise ConnectionError("Client unavailable")
+
+                if not await client.check_connect():
+                    raise ConnectionError("Connection lost")
+
+                delay = 5
 
             await asyncio.sleep(delay)
 
         except asyncio.CancelledError:
             raise
 
-        except Exception:
-            log.exception("Connection worker error")
-            await asyncio.sleep(10)
+        except Exception as exc:
+
+            global connected
+            connected = False
+            log.warning("Connection monitor: %s", exc)
+
+            await asyncio.sleep(5)
 
 
-# ==========================================
+# ==================================================
 # MARKET DATA
-# ==========================================
+# ==================================================
 
-async def fetch_candles(
+async def get_market_candles(
     asset: str,
     period: int,
     offset: int = 3600
 ):
-    if not client or not connected:
+
+    if not connected or client is None:
         raise HTTPException(
             status_code=503,
-            detail="Quotex is not connected"
+            detail="Quotex is disconnected"
         )
 
-    if period not in [5, 15, 30, 60, 120, 300, 900, 1800, 3600]:
-        raise HTTPException(400, "Unsupported candle period")
+    if period not in ALLOWED_PERIODS:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported candle period"
+        )
+
+    if not asset or len(asset) > 50:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid asset"
+        )
+
+    offset = max(60, min(offset, 86400))
 
     async with candle_lock:
+
         try:
+
             candles = await client.get_candles(
                 asset,
                 time.time(),
@@ -160,40 +230,64 @@ async def fetch_candles(
             if candles is None:
                 return []
 
-            return candles
+            if isinstance(candles, list):
+                return candles
+
+            return list(candles)
 
         except Exception as exc:
-            log.exception("Candle retrieval failed")
-            raise HTTPException(502, str(exc))
+
+            log.exception("Market data error")
+
+            raise HTTPException(
+                status_code=502,
+                detail=f"Market data error: {str(exc)}"
+            )
 
 
-# ==========================================
-# APPLICATION LIFECYCLE
-# ==========================================
+# ==================================================
+# APP LIFESPAN
+# ==================================================
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    task = asyncio.create_task(connection_worker())
+
+    global background_task
+
+    log.info("Starting SHIBL API")
+
+    background_task = asyncio.create_task(
+        connection_monitor()
+    )
 
     yield
 
-    task.cancel()
+    log.info("Stopping SHIBL API")
 
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    if background_task:
 
-    if client:
+        background_task.cancel()
+
+        try:
+            await background_task
+        except asyncio.CancelledError:
+            pass
+
+    if client is not None:
+
         try:
             await client.close()
         except Exception:
             pass
 
 
+# ==================================================
+# FASTAPI
+# ==================================================
+
 app = FastAPI(
-    title="SHIBL API",
-    version="2.0.0",
+    title=APP_NAME,
+    version=APP_VERSION,
     description="Quotex market data API - DEMO only",
     lifespan=lifespan
 )
@@ -203,77 +297,132 @@ app.add_middleware(
     allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["*"],
-    allow_headers=["*"],
+    allow_headers=["*"]
 )
 
 
-# ==========================================
-# HEALTH
-# ==========================================
+# ==================================================
+# ROOT
+# ==================================================
 
 @app.get("/")
-async def home():
+async def root():
+
     return {
-        "server": "SHIBL API",
+        "name": APP_NAME,
+        "version": APP_VERSION,
         "status": "online",
+        "broker": "Quotex",
         "mode": "DEMO_ONLY"
     }
 
 
+# ==================================================
+# HEALTH
+# ==================================================
+
 @app.get("/health")
 async def health():
+
     return {
-        "server": "SHIBL",
+        "status": "online",
         "connected": connected,
-        "authenticated": connected,
-        "mode": "DEMO_ONLY",
-        "error": connection_error
+        "connecting": connecting,
+        "last_connection": last_connection_time,
+        "error": connection_error,
+        "mode": "DEMO_ONLY"
     }
 
 
+# ==================================================
+# CONNECTION STATUS
+# ==================================================
+
 @app.get("/api/status")
-async def status():
+async def api_status():
+
     return {
+        "success": True,
         "connected": connected,
         "connecting": connecting,
+        "authenticated": connected,
+        "broker": "Quotex",
         "mode": "DEMO",
         "error": connection_error
     }
 
 
-# ==========================================
+# ==================================================
+# MANUAL CONNECTION
+# ==================================================
+
+@app.post("/api/connect")
+async def api_connect():
+
+    success = await connect_quotex()
+
+    return {
+        "success": success,
+        "connected": connected,
+        "error": connection_error
+    }
+
+
+# ==================================================
 # ASSETS
-# ==========================================
+# ==================================================
 
 @app.get("/api/assets")
-async def assets():
-    if not connected or not client:
-        raise HTTPException(503, "Quotex disconnected")
+async def api_assets():
+
+    if not connected or client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Quotex disconnected"
+        )
 
     try:
+
         data = await client.get_all_assets()
+
+        if isinstance(data, dict):
+            result = list(data.keys())
+        elif isinstance(data, list):
+            result = data
+        else:
+            result = []
 
         return {
             "success": True,
             "source": "Quotex",
-            "assets": list(data.keys()) if isinstance(data, dict) else data
+            "count": len(result),
+            "assets": result
         }
 
     except Exception as exc:
-        raise HTTPException(502, str(exc))
+
+        raise HTTPException(
+            status_code=502,
+            detail=str(exc)
+        )
 
 
-# ==========================================
+# ==================================================
 # CANDLES
-# ==========================================
+# ==================================================
 
 @app.get("/api/candles")
-async def candles(
+async def api_candles(
     asset: str = DEFAULT_ASSET,
     period: int = DEFAULT_PERIOD,
     offset: int = 3600
 ):
-    data = await fetch_candles(asset, period, offset)
+
+    data = await get_market_candles(
+        asset,
+        period,
+        offset
+    )
 
     return {
         "success": True,
@@ -281,80 +430,121 @@ async def candles(
         "asset": asset,
         "period": period,
         "count": len(data),
+        "timestamp": time.time(),
         "candles": data
     }
 
 
-# ==========================================
-# WEBSOCKET LIVE DATA
-# ==========================================
+# ==================================================
+# WEBSOCKET MARKET STREAM
+# ==================================================
 
 @app.websocket("/ws/market")
-async def market_stream(
+async def websocket_market(
     websocket: WebSocket,
     asset: str = DEFAULT_ASSET,
     period: int = DEFAULT_PERIOD
 ):
+
     await websocket.accept()
-    websocket_clients.add(websocket)
 
     try:
+
         await websocket.send_json({
-            "type": "connection",
-            "status": "connected",
+            "type": "status",
+            "connected": connected,
             "source": "Quotex",
             "mode": "DEMO"
         })
 
         while True:
+
             if not connected:
+
                 await websocket.send_json({
-                    "type": "status",
+                    "type": "connection",
                     "connected": False,
                     "error": connection_error
                 })
+
                 await asyncio.sleep(3)
                 continue
 
-            data = await fetch_candles(asset, period, 3600)
+            try:
 
-            await websocket.send_json({
-                "type": "candles",
-                "source": "Quotex",
-                "asset": asset,
-                "period": period,
-                "timestamp": time.time(),
-                "candles": data
-            })
+                data = await get_market_candles(
+                    asset,
+                    period,
+                    3600
+                )
+
+                await websocket.send_json({
+                    "type": "candles",
+                    "connected": True,
+                    "source": "Quotex",
+                    "asset": asset,
+                    "period": period,
+                    "timestamp": time.time(),
+                    "candles": data
+                })
+
+            except HTTPException as exc:
+
+                await websocket.send_json({
+                    "type": "error",
+                    "code": exc.status_code,
+                    "message": exc.detail
+                })
 
             await asyncio.sleep(2)
 
     except WebSocketDisconnect:
-        pass
+        log.info("WebSocket client disconnected")
 
-    except Exception as exc:
-        log.warning("WebSocket closed: %s", exc)
+    except Exception:
+        log.exception("WebSocket error")
 
     finally:
-        websocket_clients.discard(websocket)
+        log.info("WebSocket closed")
 
 
-# ==========================================
-# DEMO ORDER SIMULATOR
-# ==========================================
+# ==================================================
+# DEMO ORDER MODEL
+# ==================================================
 
 class DemoOrder(BaseModel):
-    asset: str
-    direction: str
-    amount: float = Field(gt=0, le=10000)
-    duration: int = Field(default=60, ge=5, le=3600)
 
+    asset: str = Field(min_length=1, max_length=50)
+
+    direction: str
+
+    amount: float = Field(
+        gt=0,
+        le=10000
+    )
+
+    duration: int = Field(
+        default=60,
+        ge=5,
+        le=3600
+    )
+
+
+# ==================================================
+# DEMO ORDER
+# ==================================================
 
 @app.post("/api/demo/order")
 async def demo_order(order: DemoOrder):
 
-    if order.direction.upper() not in ["CALL", "PUT"]:
-        raise HTTPException(400, "Direction must be CALL or PUT")
+    direction = order.direction.upper()
+
+    if direction not in ["CALL", "PUT"]:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Direction must be CALL or PUT"
+        )
 
     return {
         "success": True,
@@ -363,26 +553,42 @@ async def demo_order(order: DemoOrder):
         "executed": False,
         "simulated": True,
         "mode": "DEMO_ONLY",
-        "order": order.model_dump(),
+        "order": {
+            "asset": order.asset,
+            "direction": direction,
+            "amount": order.amount,
+            "duration": order.duration
+        },
         "timestamp": time.time(),
-        "message": "Local simulation only. No order was sent to Quotex."
+        "message": (
+            "Local demo simulation only. "
+            "No order was sent to Quotex."
+        )
     }
 
 
-# ==========================================
-# STARTUP MESSAGE
-# ==========================================
+# ==================================================
+# API INFORMATION
+# ==================================================
 
 @app.get("/api/info")
-async def info():
+async def api_info():
+
     return {
-        "name": "SHIBL",
-        "version": "2.0.0",
+        "name": APP_NAME,
+        "version": APP_VERSION,
         "broker": "Quotex",
-        "market_data": "Quotex connection",
-        "stream": "/ws/market",
-        "candles": "/api/candles",
-        "assets": "/api/assets",
-        "orders": "DEMO_SIMULATION_ONLY",
-        "real_orders_enabled": False
+        "connection": "pyquotex",
+        "market_data": "Broker candles when connected",
+        "endpoints": {
+            "health": "/health",
+            "status": "/api/status",
+            "connect": "/api/connect",
+            "assets": "/api/assets",
+            "candles": "/api/candles",
+            "websocket": "/ws/market",
+            "demo_order": "/api/demo/order",
+            "documentation": "/docs"
+        },
+        "real_trading": False
     }
