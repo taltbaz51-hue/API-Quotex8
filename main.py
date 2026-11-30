@@ -140,9 +140,10 @@ async def command(request: CommandRequest):
     return {
         "status": "accepted", "accepted": True, "executed": False,
         "simulated": True, "mode": "DEMO_ONLY", "command": command_type,
-        "message": "تم استلام الأمر التجريبي؛@app.websocket("/api/market/stream")
-
-    {async def market_stream(websocket: WebSocket):   
+        "message": "تم استلام الأمر التجريبي؛@app.websocket("/api/market/stream"}
+   
+    
+    async def market_stream(websocket: WebSocket):   
     await websocket.accept()
     symbol = websocket.query_params.get("symbol", "EURUSD")
     period = int(websocket.query_params.get("timeframe", "60"))
