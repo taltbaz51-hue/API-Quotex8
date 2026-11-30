@@ -1,13 +1,41 @@
-# SHIBL Android + API
+# SHIBL — شبل التداول
 
-## Build APK on GitHub
-1. Create a new GitHub repository named `SHIBL`.
-2. Upload the contents of this folder to the repository root (not the ZIP file itself).
-3. Open Actions and run **Build SHIBL APK**, or push to `main`.
-4. Open the completed workflow run and download artifact `SHIBL-APK`.
+مشروع Android WebView + FastAPI. هذه النسخة تصلح بنية المشروع وتوفر واجهة API تجريبية فقط.
 
-## Deploy API
-Deploy the `server` directory as a Python web service. The included `render.yaml` describes a Render deployment. After deployment, open the app and enter the API base URL in its server URL field.
+## الحالة الحالية
 
-## Important limitation
-The supplied API is a demo stub. `/api/connect` reports DEMO_ONLY and `/api/command` only acknowledges commands; it does not connect to a Quotex account or execute trades. Do not use it for real-money trading.
+- واجهة SHIBL: `index.html`، وتُنسخ تلقائياً إلى أصول تطبيق Android.
+- تطبيق Android: `app/src/main/` مع `AndroidManifest.xml` و`MainActivity.java`.
+- API: `main.py` مع `/health` و`/api/status` وواجهات السوق التجريبية.
+- أوامر `EXECUTE_ORDER` في وضع DEMO تُسجل كسجل محاكاة فقط؛ لا ترسل أوامر إلى منصة.
+- اختيار REAL مرفوض من الخادم.
+- لا يوجد حالياً مزود شموع حي ولا جلسة Quotex ولا تنفيذ حقيقي. واجهة `/api/market/candles` ترجع قائمة فارغة بدلاً من اختلاق بيانات.
+
+## تشغيل API محلياً
+
+```bash
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+اختبر: `http://127.0.0.1:8000/health` و`http://127.0.0.1:8000/docs`.
+
+## النشر على Render
+
+1. ارفع محتويات المستودع إلى جذر GitHub.
+2. في Render اختر **New > Blueprint** وحدد المستودع؛ سيقرأ `render.yaml`.
+3. بعد النشر اختبر `/health` ثم `/api/status`.
+4. انسخ عنوان الخدمة إلى حقل رابط API في إعدادات المالك داخل التطبيق.
+
+## بناء APK عبر GitHub Actions
+
+1. ارفع الملفات إلى فرع `main`.
+2. افتح تبويب Actions وشغّل **Build SHIBL APK**.
+3. نزّل artifact باسم `SHIBL-APK` بعد نجاح البناء.
+
+## تنبيه أمان ووظائف
+
+لا تدخل بيانات دخول Quotex أو SSID في هذا الإصدار. لا توجد مكتبة اتصال Quotex معتمدة ومهيأة هنا. لا يمكن اعتبار إشارات الواجهة أو بيانات المحاكاة بيانات سوق حقيقية. لا تفعّل أموالاً حقيقية؛ يلزم أولاً مصدر بيانات موثوق، وتحقق من شروط المنصة، واختبارات منفصلة قبل أي تكامل.
