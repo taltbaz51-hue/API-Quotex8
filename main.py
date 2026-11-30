@@ -1,5 +1,4 @@
-
-from typing import Any, Dict
+ffrom typing import Any, Dict
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -142,7 +141,8 @@ async def command(request: CommandRequest):
         "status": "accepted", "accepted": True, "executed": False,
         "simulated": True, "mode": "DEMO_ONLY", "command": command_type,
         "message": "تم استلام الأمر التجريبي؛@app.websocket("/api/market/stream")
-async def market_stream(websocket: WebSocket):
+
+    {async def market_stream(websocket: WebSocket):   
     await websocket.accept()
     symbol = websocket.query_params.get("symbol", "EURUSD")
     period = int(websocket.query_params.get("timeframe", "60"))
