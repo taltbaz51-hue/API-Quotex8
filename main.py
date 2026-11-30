@@ -1,10 +1,9 @@
-from datetime import datetime, timezone
-from typing import Any, Dict, Literal
-from uuid import uuid4
+import asyncio
+from fastapi import WebSocket, WebSocketDisconnect
+import quotex_client
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+app = FastAPI(
+    title="SHIBL API
 
 app = FastAPI(
     title="SHIBL API",
@@ -137,5 +136,28 @@ async def command(request: CommandRequest):
     return {
         "status": "accepted", "accepted": True, "executed": False,
         "simulated": True, "mode": "DEMO_ONLY", "command": command_type,
-        "message": "تم استلام الأمر التجريبي؛ لا يوجد اتصال بحساب Quotex.",
+        "message": "تم استلام الأمر التجريبي؛@app.websocket("/api/market/stream")
+async def market_stream(websocket: WebSocket):
+    await websocket.accept()
+    symbol = websocket.query_params.get("symbol", "EURUSD")
+    period = int(websocket.query_params.get("timeframe", "60"))
+
+    try:
+        while True:
+            candles = await quotex_client.get_candles(symbol, period)
+            await websocket.send_json({
+                "type": "candles",
+                "symbol": symbol,
+                "timeframe": period,
+                "candles": candles,
+            })
+            await asyncio.sleep(1)
+    except WebSocketDisconnect:
+        return
+    except Exception as exc:
+        await websocket.send_json({
+            "type": "error",
+            "message": str(exc),
+        })
+        await websocket.close(code=1011) لا يوجد اتصال بحساب Quotex.",
     }
