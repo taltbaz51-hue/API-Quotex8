@@ -1,9 +1,14 @@
-import asyncio
-from fastapi import WebSocket, WebSocketDisconnect
-import quotex_client
+
+from typing import Any, Dict
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 app = FastAPI(
-    title="SHIBL API
+    title="SHIBL API",
+    version="1.0.0"
+)
+
 
 app = FastAPI(
     title="SHIBL API",
