@@ -3,3 +3,4 @@ uvicorn[standard]
 Flask>=3.0,<4.0
 flask-cors>=4.0,<6.0
 gunicorn>=22.0,<24.0
+git+https://github.com/cleitonleonel/pyquotex.git
