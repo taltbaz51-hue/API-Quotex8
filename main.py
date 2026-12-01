@@ -141,20 +141,19 @@ async def connect_quotex() -> bool:
             connecting = False
 
 
+
 # ==================================================
 # CONNECTION MONITOR
 # ==================================================
 
 async def connection_monitor():
+    global connected, client
 
     delay = 5
 
     while True:
-
         try:
-
             if not connected:
-
                 success = await connect_quotex()
 
                 if success:
@@ -163,7 +162,6 @@ async def connection_monitor():
                     delay = min(delay * 2, 60)
 
             else:
-
                 if client is None:
                     raise ConnectionError("Client unavailable")
 
@@ -178,8 +176,6 @@ async def connection_monitor():
             raise
 
         except Exception as exc:
-
-            global connected
             connected = False
             log.warning("Connection monitor: %s", exc)
 
@@ -189,6 +185,13 @@ async def connection_monitor():
 # ==================================================
 # MARKET DATA
 # ==================================================
+
+
+async def get_market_candles(
+    asset:====
+
+async def get_market_candles(
+    asset:
 
 async def get_market_candles(
     asset: str,
