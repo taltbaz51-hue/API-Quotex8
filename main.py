@@ -188,12 +188,6 @@ async def connection_monitor():
 
 
 async def get_market_candles(
-    asset:====
-
-async def get_market_candles(
-    asset:
-
-async def get_market_candles(
     asset: str,
     period: int,
     offset: int = 3600
