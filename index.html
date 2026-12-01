@@ -472,9 +472,9 @@
           <span class="font-headline text-base font-bold">دخول الصفقة الآن — تنفيذ قوي (مع صوت)</span>
         </button>
 
-        <button type="button" onclick="onTradeOutcome('WIN', 0)" class="glass-btn w-full h-11 px-4 inline-flex items-center justify-center gap-2 rounded-lg text-profit-green active:scale-95">
+        <button type="button" onclick="previewLionAnimation()" class="glass-btn w-full h-11 px-4 inline-flex items-center justify-center gap-2 rounded-lg text-profit-green active:scale-95">
           <span class="material-symbols-outlined">volume_up</span>
-          <span class="font-label text-xs font-bold" data-i18n="testWinBtn">اختبار الربح (الأسد الحقيقي يركض ويقرب ويفتح فمه ويعوي)</span>
+          <span class="font-label text-xs font-bold" data-i18n="testWinBtn">معاينة حركة الأسد (بدون تسجيل صفقة)</span>
         </button>
       </section>
 
@@ -549,7 +549,7 @@
 
         <div id="ownerLockView" class="flex flex-col gap-3">
           <p class="font-body text-xs text-lux-muted">
-            قسم سري خاص بالمالك فقط (إعدادات السيرفر، الرابط الحي، الحسابات المتداولة، إعادة التشغيل والإطفاء). الرمز الافتراضي: 0000
+            قسم سري خاص بالمالك فقط (إعدادات السيرفر، الرابط الحي، الحسابات المتداولة، إعادة التشغيل والإطفاء). أنشئ رمز المالك في السيرفر؛ لا يوجد رمز افتراضي آمن
           </p>
           <div class="flex gap-2">
             <input id="ownerPinInput" type="password" placeholder="••••" dir="ltr" class="flex-1 h-11 px-4 rounded-lg bg-obsidian-void border border-obsidian-border text-gold-bright font-mono text-center text-lg tracking-widest focus:border-gold-bright outline-none">
@@ -677,6 +677,9 @@
 
       var accountMode = 'DEMO';
       var serverConnected = false;
+      var accountReady = false;
+      var marketFeedReady = false;
+      var lastAccountSync = 0;
       var serverApiBase = '';
       var serverSocket = null;
       var running = false;
@@ -691,12 +694,11 @@
       var toastTimer = null;
       var tradeCount = 0;
       var sessionProfit = 0;
-      var ownerPin = '0000';
+      var ownerPin = '';
       var currentLang = 'ar';
 
       try {
-        var storedPin = localStorage.getItem('shiblTradingPin');
-        if (storedPin) ownerPin = storedPin;
+        // لا تحفظ رمز المالك في المتصفح؛ المصادقة تكون من السيرفر.
         var savedStrat = localStorage.getItem('shiblMainStrategy');
         if (savedStrat) {
           var stObj = JSON.parse(savedStrat);
@@ -728,7 +730,7 @@
           strategiesTitle: 'استراتيجية التداول (واحدة فقط)', strategiesSub: 'تُضبط وتُسمى من إعدادات الخصوصية بالأسفل',
           settingsTitle: 'المخاطر الثابتة وإيقاف المسار التلقائي', saveBtn: 'حفظ الإعدادات الثابتة',
           powerSectionTitle: 'التحكم بالتشغيل والتنفيذ القوي', powerStart: 'تشغيل شبل التداول', powerRunning: 'شبل التداول يعمل 24/7',
-          botIdleStatus: 'البوت جاهز — اضغط تشغيل ليمسح الأزواج ويُبقي الصوت نشطاً', testWinBtn: 'اختبار الربح (الأسد الحقيقي يركض ويقرب ويفتح فمه ويعوي)',
+          botIdleStatus: 'البوت جاهز — اضغط تشغيل ليمسح الأزواج ويُبقي الصوت نشطاً', testWinBtn: 'معاينة حركة الأسد (بدون تسجيل صفقة)',
           logTitle: 'سجل تنفيذ الصفقات', logSub: 'صوت عند التنفيذ، والأسد الحقيقي يركض ويعوي عند الربح فقط',
           noTradesMsg: '0 صفقات مسجلة — ينفذ السيرفر الصفقات وتظهر نتائجها هنا',
           platTitle: 'البث ودخول المنصة (متصفح ثاني + أسد عائم)', platSub: 'افتح كيو تكس في متصفح ثاني وثبّت الأسد العائم فوق المنصة والشموع',
@@ -747,7 +749,7 @@
           strategiesTitle: 'Trading Strategy (Single Slot)', strategiesSub: 'Configured from Owner Privacy Settings below',
           settingsTitle: 'Fixed Risk & Auto-Stop Targets ($)', saveBtn: 'Save Fixed Settings',
           powerSectionTitle: 'Bot Control & Strong Execution', powerStart: 'Start Shibl Trading', powerRunning: 'Shibl Trading Active 24/7',
-          botIdleStatus: 'Ready — Press Start to keep audio active and scan pairs', testWinBtn: 'Test Win (Real Lion Roar)',
+          botIdleStatus: 'Ready — Press Start to keep audio active and scan pairs', testWinBtn: 'Preview Lion (no trade)',
           logTitle: 'Trade Execution Log', logSub: 'Tone on execution; real Lion charges & roars on WIN only',
           noTradesMsg: '0 trades logged — server execution results appear here',
           platTitle: 'Stream & Second Browser + Floating Lion', platSub: 'Open platform in second browser & float Lion window above Quotex',
@@ -1188,9 +1190,16 @@
       };
 
       // ================= OWNER PRIVACY VAULT =================
-      window.unlockOwnerVault = function () {
+      window.unlockOwnerVault = async function () {
         var entered = document.getElementById('ownerPinInput').value.trim();
-        if (entered !== ownerPin) { notify('رمز الخصوصية غير صحيح'); return; }
+        if (!entered || !serverApiBase) { notify('أدخل رمز المالك واتصل بالسيرفر أولاً'); return; }
+        try {
+          var authRes = await fetch(serverApiBase.replace(/\/$/, '') + '/api/owner/unlock', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pin: entered }), cache: 'no-store'
+          });
+          if (!authRes.ok) throw new Error('AUTH_FAILED');
+        } catch (e) { notify('فشل التحقق من رمز المالك عبر السيرفر'); return; }
         document.getElementById('ownerLockView').classList.add('hidden');
         document.getElementById('ownerUnlockedView').classList.remove('hidden');
         document.getElementById('ownerUnlockedView').classList.add('flex');
@@ -1211,11 +1220,8 @@
 
       window.saveNewOwnerPin = function () {
         var nextPin = document.getElementById('newOwnerPinInput').value.trim();
-        if (nextPin.length < 4) { notify('الرمز 4 خانات على الأقل'); return; }
-        ownerPin = nextPin;
-        try { localStorage.setItem('shiblTradingPin', nextPin); } catch (err) {}
-        document.getElementById('newOwnerPinInput').value = '';
-        notify('تم تحديث رمز الخصوصية');
+        if (nextPin.length < 8 || !serverApiBase) { notify('استخدم 8 خانات على الأقل واتصل بالسيرفر'); return; }
+        notify('تغيير الرمز يحتاج جلسة مالك موثقة من السيرفر؛ لم يتم حفظه في المتصفح');
       };
 
       window.applyCustomStrategy = function () {
@@ -1251,21 +1257,17 @@
       }
 
       window.adminRestartBot = function () {
-        if (running) window.startSystem();
-        sendCommandToServer({ type: 'ADMIN_RESTART', adminKey: document.getElementById('ownerAdminKey').value.trim() });
-        setTimeout(function () { if (!running) window.startSystem(); }, 600);
-        notify('تمت إعادة تشغيل البوت');
+        if (!serverConnected) { notify('اتصل بالسيرفر أولاً'); return; }
+        notify('إعادة تشغيل الخدمة يجب تنفيذها من لوحة الاستضافة الآمنة');
       };
 
       window.adminShutdownBot = function () {
-        if (running) window.startSystem();
-        sendCommandToServer({ type: 'ADMIN_SHUTDOWN', adminKey: document.getElementById('ownerAdminKey').value.trim() });
-        window.disconnectServer();
-        notify('تم إطفاء البوت وفصل السيرفر');
+        stopSystemSafely();
+        notify('تم إيقاف محرك الواجهة؛ أوقف خدمة السيرفر من لوحة الاستضافة');
       };
 
       window.setAccountMode = function (mode) {
-        accountMode = (mode === 'REAL') ? 'REAL' : 'DEMO';
+        if (mode === 'REAL') { notify('الحساب الحقيقي معطل حتى تركيب موصل منصة موثوق واختباره'); return; }\n        accountMode = 'DEMO';
         var btnDemo = document.getElementById('btnDemoAccount'), btnReal = document.getElementById('btnRealAccount');
         if (accountMode === 'DEMO') { btnDemo.classList.add('glass-btn-active'); btnDemo.classList.remove('text-lux-muted'); btnReal.classList.remove('glass-btn-active'); btnReal.classList.add('text-lux-muted'); }
         else { btnReal.classList.add('glass-btn-active'); btnReal.classList.remove('text-lux-muted'); btnDemo.classList.remove('glass-btn-active'); btnDemo.classList.add('text-lux-muted'); }
@@ -1276,14 +1278,22 @@
 
       function resetBalancesToZero() {
         sessionProfit = 0;
-        document.getElementById('capitalStat').textContent = '$0.00';
-        document.getElementById('profitStat').textContent = '$0.00';
+        document.getElementById('capitalStat').textContent = '—';
+        document.getElementById('profitStat').textContent = '—';
       }
 
       function applyServerAccountData(data) {
         if (Array.isArray(data && data.accounts)) renderOwnerAccountsList(data.accounts);
         var bal = Number(data && data.balance);
-        if (!Number.isFinite(bal)) return;
+        accountReady = !!(data && data.account_ready === true && Number.isFinite(bal));
+        marketFeedReady = !!(data && data.market_feed_ready === true);
+        lastAccountSync = Date.now();
+        if (!Number.isFinite(bal)) {
+          document.getElementById('capitalStat').textContent = '—';
+          document.getElementById('profitStat').textContent = '—';
+          document.getElementById('accountBadgeType').textContent = 'بانتظار مزامنة الحساب';
+          return;
+        }
         var profit = Number(data && data.profit ? data.profit : 0);
         sessionProfit = profit;
         if (data.accountMode === 'DEMO' || data.accountMode === 'REAL') { accountMode = data.accountMode; updateCapitalLabelMode(); }
@@ -1300,8 +1310,8 @@
 
       function handleServerMessage(msg) {
         if (!msg || typeof msg !== 'object') return;
-        if (msg.type === 'ACCOUNT_SYNC' || msg.balance !== undefined || Array.isArray(msg.accounts)) applyServerAccountData(msg);
-        else if (msg.type === 'TRADE_RESULT') {
+        if (msg.type === 'ACCOUNT_SYNC') applyServerAccountData(msg);
+        else if (msg.type === 'TRADE_RESULT' && msg.verified === true && ['WIN','LOSS','DRAW'].includes(msg.status)) {
           highlightTradeCandle(-1);
           document.getElementById('tradeCandleBadge').classList.add('hidden');
           appendTradeRow(msg);
@@ -1329,21 +1339,23 @@
           if (wsUrl) { if (serverSocket) serverSocket.close(); serverSocket = new WebSocket(wsUrl.href); serverSocket.onmessage = function (e) { try { handleServerMessage(JSON.parse(e.data)); } catch (err) {} }; }
         }
         try {
-          var res = await fetch(serverApiBase + '/api/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountMode: accountMode }) });
+          var res = await fetch(serverApiBase + '/api/status', { method: 'GET', headers: { 'Accept': 'application/json' }, cache: 'no-store' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           var data = await res.json();
+          if (data.service !== 'shibl' || data.connected !== true) throw new Error('BROKER_NOT_CONNECTED');
           serverConnected = true;
           document.getElementById('connectionDot').classList.remove('bg-loss-red'); document.getElementById('connectionDot').classList.add('bg-profit-green');
           document.getElementById('connectionPillText').textContent = I18N[currentLang].connected;
           applyServerAccountData(data);
-          notify('تم الاتصال بالسيرفر بنجاح');
+          if (!accountReady || !marketFeedReady) notify('السيرفر متاح، لكن الحساب أو الأسعار غير جاهزة؛ التداول مقفول');
+          else notify('تم الاتصال ومزامنة الحساب والأسعار');
         } catch (err) {
-          serverConnected = false; resetBalancesToZero(); notify('تعذر الاتصال بالسيرفر — الأرقام تبقى 0.00');
+          serverConnected = false; accountReady = false; marketFeedReady = false; resetBalancesToZero(); notify('تعذر التحقق من اتصال المنصة؛ التداول مقفول');
         }
       };
 
       window.disconnectServer = function () {
-        serverConnected = false; serverApiBase = '';
+        serverConnected = false; accountReady = false; marketFeedReady = false; lastAccountSync = 0; serverApiBase = '';
         if (serverSocket) { serverSocket.close(); serverSocket = null; }
         resetBalancesToZero(); renderOwnerAccountsList([]);
         document.getElementById('connectionDot').classList.add('bg-loss-red'); document.getElementById('connectionDot').classList.remove('bg-profit-green');
@@ -1359,41 +1371,71 @@
         return list;
       }
 
-      function botAnalyzeAndPickOpportunityPair() {
-        var list = getCurrentPairsList();
-        var step = 1 + Math.floor(Math.random() * Math.max(1, list.length - 1));
-        pairIndex = (pairIndex + step) % list.length;
-        plannedPair = list[pairIndex];
-        plannedDirection = (new Date().getSeconds() % 2 === 0) ? 'BUY' : 'SELL';
-        var score = 85 + Math.floor(Math.random() * 13);
-        document.getElementById('botOpportunityScore').textContent = 'فرصة ' + plannedPair + ': ' + score + '%';
-        renderPairChips();
-        sendCommandToServer({ type: 'SELECT_PAIR', pair: plannedPair, timeframe: activeTimeframeMins + 'M', accountMode: accountMode });
+      async function botAnalyzeAndPickOpportunityPair() {
+        if (!serverConnected || !accountReady || !marketFeedReady) {
+          scannerState = 'IDLE';
+          notify('لا توجد بيانات حساب وأسعار موثوقة؛ التحليل والتداول متوقفان');
+          return false;
+        }
+        try {
+          var response = await fetch(serverApiBase.replace(/\/$/, '') + '/api/scan', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ market: activeMarketFile, timeframe: activeTimeframeMins }), cache: 'no-store'
+          });
+          if (!response.ok) throw new Error('SCAN_UNAVAILABLE');
+          var signal = await response.json();
+          if (signal.verified !== true || !getCurrentPairsList().includes(signal.pair) ||
+              !['BUY','SELL'].includes(signal.direction) || !Number.isFinite(Number(signal.confidence))) {
+            throw new Error('INVALID_SIGNAL');
+          }
+          plannedPair = signal.pair;
+          plannedDirection = signal.direction;
+          document.getElementById('botOpportunityScore').textContent = 'تحليل السيرفر: ' + Math.round(Number(signal.confidence)) + '%';
+          renderPairChips();
+          return true;
+        } catch (err) {
+          scannerState = 'IDLE';
+          notify('محرك التحليل غير متاح أو لم يقدم إشارة موثقة؛ لن يتم التداول');
+          return false;
+        }
       }
 
       window.triggerExecuteOrderButton = function () {
-        getAudioCtx();
-        dispatchOrderToServerOnClose();
+        notify('لا توجد إشارة موثقة حالياً؛ لم يتم إرسال أي أمر');
       };
 
-      function dispatchOrderToServerOnClose() {
-        window.playEntryTone();
-        flashOpenMouthLionOverCandles();
-        var cIdx = lionPosStep % candleHeights.length;
-        highlightTradeCandle(cIdx);
-        moveLionBetweenCandles(cIdx);
-        var tBadge = document.getElementById('tradeCandleBadge');
-        if (tBadge) { tBadge.classList.remove('hidden'); tBadge.textContent = '#' + (cIdx + 1) + ' ' + plannedPair; }
+      window.previewLionAnimation = function () {
+        if (lionBusy) return;
+        triggerRealLionVictory();
+        notify('معاينة بصرية فقط — لم تُنفذ صفقة ولم تتغير الأرباح');
+      };
 
-        var fixedAmt = Number(document.getElementById('fixedStake').value) || 0;
-        sendCommandToServer({
-          type: 'EXECUTE_ORDER',
-          pair: plannedPair, direction: plannedDirection, timeframe: activeTimeframeMins + 'M',
-          durationSeconds: activeTimeframeMins * 60, fixedAmount: fixedAmt, accountMode: accountMode, strategies: getActiveStrategies()
-        });
-
-        appendTradeRow({ pair: plannedPair, direction: plannedDirection, timeframe: activeTimeframeMins + 'M', status: 'PENDING', note: 'أمر تنفيذ قوي ($' + fixedAmt + ')' });
-        notify('صوت التنفيذ! دخل البوت ' + plannedDirection + ' • ' + plannedPair + ' (' + activeTimeframeMins + 'M)');
+      async function dispatchOrderToServerOnClose() {
+        if (!serverConnected || !accountReady || !marketFeedReady || Date.now() - lastAccountSync > 30000) {
+          notify('التنفيذ مرفوض: الحساب أو الأسعار غير متزامنة');
+          stopSystemSafely();
+          return false;
+        }
+        var fixedAmt = Number(document.getElementById('fixedStake').value);
+        if (!Number.isFinite(fixedAmt) || fixedAmt <= 0) { notify('حدد مبلغ صفقة أكبر من صفر'); return false; }
+        if (!getActiveStrategies().length) { notify('فعّل الاستراتيجية المطلوبة أولاً'); return false; }
+        try {
+          var response = await fetch(serverApiBase.replace(/\/$/, '') + '/api/command', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({
+              type: 'EXECUTE_ORDER', pair: plannedPair, direction: plannedDirection,
+              timeframe: activeTimeframeMins + 'M', durationSeconds: activeTimeframeMins * 60,
+              fixedAmount: fixedAmt, accountMode: accountMode, strategies: getActiveStrategies()
+            }), cache: 'no-store'
+          });
+          var result = await response.json();
+          if (!response.ok || result.accepted !== true || !result.order_id) throw new Error('ORDER_REJECTED');
+          window.playEntryTone();
+          appendTradeRow({ pair: plannedPair, direction: plannedDirection, timeframe: activeTimeframeMins + 'M',
+            status: 'PENDING', note: 'مقبول من السيرفر • ' + result.order_id });
+          notify('قبل السيرفر الطلب؛ بانتظار نتيجة موثقة من المنصة');
+          return true;
+        } catch (err) { notify('رفض السيرفر تنفيذ الصفقة؛ لم تُسجل صفقة'); return false; }
       }
 
       function updateScannerUI() {
@@ -1416,8 +1458,14 @@
         if (scannerState === 'SCANNING') {
           scanTicks += 1;
           if (scanTicks >= 3) {
-            botAnalyzeAndPickOpportunityPair();
-            scannerState = 'WAIT_CANDLE'; scanTicks = 0; lastTriggerKey = String(candleKey);
+            botAnalyzeAndPickOpportunityPair().then(function (ok) {
+              if (ok && running) {
+                scannerState = 'WAIT_CANDLE';
+                lastTriggerKey = String(Math.floor(Date.now() / (activeTimeframeMins * 60000)));
+              } else if (running) { scannerState = 'IDLE'; }
+              scanTicks = 0;
+            });
+            scanTicks = 0;
           } else {
             var sp = list[(pairIndex + scanTicks) % list.length];
             phaseBadge.textContent = 'مسح الفرص (' + activeMarketFile + ')';
@@ -1433,8 +1481,9 @@
 
           if (String(candleKey) !== lastTriggerKey) {
             lastTriggerKey = String(candleKey);
-            dispatchOrderToServerOnClose();
-            scannerState = 'IN_TRADE_CANDLE';
+            scannerState = 'SCANNING';
+            scanTicks = 0;
+            annEl.textContent = 'تغيرت الشمعة؛ بانتظار تحليل جديد موثق من السيرفر.';
           }
         } else if (scannerState === 'IN_TRADE_CANDLE') {
           phaseBadge.textContent = 'شمعة الصفقة نشطة';
@@ -1470,8 +1519,26 @@
         notify('تم حفظ المخاطر الثابتة وإعدادات الإيقاف');
       };
 
+      function stopSystemSafely() {
+        if (!running) return;
+        running = false;
+        disableScreenAndAudioKeepAlive();
+        clearInterval(engineTimer); clearInterval(lionMoveTimer);
+        engineTimer = null; lionMoveTimer = null; scannerState = 'IDLE';
+        var power = document.getElementById('power');
+        if (power) { power.classList.remove('bot-running-ring', 'text-white'); power.classList.add('text-gold-bright'); }
+        var ptext = document.getElementById('powerText');
+        if (ptext) ptext.textContent = I18N[currentLang].powerStart;
+        var scan = document.getElementById('wolfScanLine');
+        if (scan) scan.classList.add('hidden');
+      }
+
       window.startSystem = function () {
         getAudioCtx();
+        if (!running && (!serverConnected || !accountReady || !marketFeedReady || Date.now() - lastAccountSync > 30000)) {
+          notify('لا يمكن تشغيل البوت قبل اتصال المنصة ومزامنة الحساب والأسعار الحية');
+          return;
+        }
         running = !running;
         var power = document.getElementById('power'), text = document.getElementById('powerText'), wolfScan = document.getElementById('wolfScanLine');
         if (running) {
