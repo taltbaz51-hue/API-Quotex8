@@ -534,9 +534,12 @@ class DemoOrder(BaseModel):
         le=3600
     )
 
+    account_type: str = "PRACTICE"
+
+
 
 # ==================================================
-# DEMO ORDER
+# DEMO / LIVE ORDER
 # ==================================================
 
 @app.post("/api/demo/order")
@@ -545,28 +548,46 @@ async def demo_order(order: DemoOrder):
     direction = order.direction.upper()
 
     if direction not in ["CALL", "PUT"]:
-
         raise HTTPException(
             status_code=400,
             detail="Direction must be CALL or PUT"
         )
 
-    return {
-        "success": True,
-        "status": "simulated",
-        "accepted": True,
-        "executed": False,
-        "simulated": True,
-        "mode": "DEMO_ONLY",
-        "order": {
-            "asset": order.asset,
-            "direction": direction,
-            "amount": order.amount,
-            "duration": order.duration
-        },
-        "timestamp": time.time(),
-        "message": "No order was sent to Quotex."
-    }
+    if not connected or client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Quotex account is not connected"
+        )
+
+    try:
+        result = await asyncio.to_thread(
+            client.buy,
+            order.amount,
+            order.asset,
+            direction,
+            order.duration
+        )
+
+        return {
+            "success": True,
+            "status": "submitted",
+            "executed": True,
+            "simulated": False,
+            "order": {
+                "asset": order.asset,
+                "direction": direction,
+                "amount": order.amount,
+                "duration": order.duration
+            },
+            "result": result,
+            "timestamp": time.time()
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Order failed: {str(e)}"
+        ) 
 
 # ==================================================
 # API INFORMATION
