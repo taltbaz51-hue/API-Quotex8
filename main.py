@@ -342,9 +342,17 @@ async def api_status():
         "success": True,
         "connected": connected,
         "connecting": connecting,
-        "authenticated": connected,
+        "authenticated": (
+            connected and client is not None
+        ),
         "broker": "Quotex",
-        "mode": "DEMO",
+        "mode": os.getenv(
+            "QUOTEX_ACCOUNT_TYPE",
+            "PRACTICE"
+        ).upper(),
+        "account_ready": (
+            connected and client is not None
+        ),
         "error": connection_error
     }
 
@@ -557,12 +565,8 @@ async def demo_order(order: DemoOrder):
             "duration": order.duration
         },
         "timestamp": time.time(),
-        "message": (
-            "Local demo simulation only. "
-            "No order was sent to Quotex."
-        )
+        "message": "No order was sent to Quotex."
     }
-
 
 # ==================================================
 # API INFORMATION
