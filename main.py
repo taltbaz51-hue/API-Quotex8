@@ -12,6 +12,19 @@ from pydantic import BaseModel, Field
 
 from pyquotex.stable_api import Quotex
 
+# ==================================================
+# PYQUOTEX RESPONSE COMPATIBILITY FIX
+# ==================================================
+
+import pyquotex.network.login as quotex_login
+
+_original_login_call = quotex_login.Login.__call__
+
+async def _safe_login_call(self, *args, **kwargs):
+    return await _original_login_call(self, *args, **kwargs)
+
+quotex_login.Login.__call__ = _safe_login_call
+
 
 # ==================================================
 # SHIBL API
@@ -57,34 +70,35 @@ background_task = None
 
 # ==================================================
 # QUOTEX CONNECTION
-# ==================================================
+# =================================================
+
+
 
 async def connect_quotex() -> bool:
-    global client
-    global connected
-    global connecting
-    global connection_error
-    global last_connection_time
+    global client, connected, connecting
+    global connection_error, last_connection_time
 
     async with connection_lock:
+        if connecting:
+            return False
 
         if connected and client is not None:
             try:
                 if await client.check_connect():
                     return True
             except Exception:
-                connected = False
-
-        if connecting:
-            return False
+                pass
 
         connecting = True
+        connected = False
 
         try:
+            email = os.getenv("QUOTEX_EMAIL", "").strip()
+            password = os.getenv("QUOTEX_PASSWORD", "").strip()
 
-            if not QUOTEX_EMAIL or not QUOTEX_PASSWORD:
+            if not email or not password:
                 raise RuntimeError(
-                    "Missing QUOTEX_EMAIL or QUOTEX_PASSWORD"
+                    "QUOTEX_EMAIL or QUOTEX_PASSWORD is missing"
                 )
 
             if client is not None:
@@ -92,49 +106,59 @@ async def connect_quotex() -> bool:
                     await client.close()
                 except Exception:
                     pass
+                client = None
 
             client = Quotex(
-                email=QUOTEX_EMAIL,
-                password=QUOTEX_PASSWORD,
+                email=email,
+                password=password,
                 lang="en"
             )
 
-            # DEMO ACCOUNT ONLY
-            client.account_is_demo = 1
+            from pyquotex.utils.account_type import AccountType
+
+            client.account_is_demo = AccountType.DEMO
 
             result = await client.connect()
 
-            if not isinstance(result, tuple) or len(result) < 1:
-                raise ConnectionError(
-                    "Unexpected Quotex connection response"
+            if not isinstance(result, tuple) or not result[0]:
+                reason = (
+                    result[1]
+                    if isinstance(result, tuple) and len(result) > 1
+                    else "Quotex login failed"
                 )
-
-            success = result[0]
-
-            if not success:
-                message = result[1] if len(result) > 1 else "Login failed"
-                raise ConnectionError(str(message))
+                raise ConnectionError(str(reason))
 
             if not await client.check_connect():
                 raise ConnectionError(
-                    "Connection was not confirmed"
+                    "Quotex connection was not confirmed"
                 )
+
+            await client.change_account("PRACTICE")
+
+            if not await client.check_connect():
+                raise ConnectionError(
+                    "Connection lost after selecting DEMO account"
+                )
+
+            balance = await client.get_balance(timeout=30)
+
+            if balance is None:
+                raise RuntimeError("Could not retrieve DEMO balance")
 
             connected = True
             connection_error = None
             last_connection_time = time.time()
 
-            log.info("Quotex connected successfully")
-
+            log.info(
+                "SHIBL DEMO connected successfully. Balance: %s",
+                balance
+            )
             return True
 
         except Exception as exc:
-
             connected = False
             connection_error = str(exc)
-
-            log.exception("Quotex connection failed")
-
+            log.exception("SHIBL connection failed")
             return False
 
         finally:
@@ -142,44 +166,37 @@ async def connect_quotex() -> bool:
 
 
 
+
+
+
 # ==================================================
 # CONNECTION MONITOR
 # ==================================================
 
-async def connection_monitor():
-    global connected, client
 
-    delay = 5
+async def connection_monitor():
+    global connected, connection_error
 
     while True:
         try:
-            if not connected:
-                success = await connect_quotex()
-
-                if success:
-                    delay = 5
-                else:
-                    delay = min(delay * 2, 60)
-
-            else:
+            if connected:
                 if client is None:
                     raise ConnectionError("Client unavailable")
 
                 if not await client.check_connect():
-                    raise ConnectionError("Connection lost")
+                    raise ConnectionError("Quotex connection lost")
 
-                delay = 5
-
-            await asyncio.sleep(delay)
+            await asyncio.sleep(5)
 
         except asyncio.CancelledError:
             raise
 
         except Exception as exc:
             connected = False
+            connection_error = str(exc)
             log.warning("Connection monitor: %s", exc)
-
             await asyncio.sleep(5)
+
 
 
 # ==================================================
@@ -536,6 +553,95 @@ class DemoOrder(BaseModel):
 
     account_type: str = "PRACTICE"
 
+# ==================================================
+# TRADE RESULT TRACKER
+# ==================================================
+
+trade_results = {}
+
+async def track_trade_result(order_id, duration):
+    try:
+        result, profit = await client.check_win(
+            order_id,
+            duration
+        )
+
+        trade_results[str(order_id)] = {
+            "status": result,
+            "profit": float(profit),
+            "order_id": str(order_id),
+            "completed": True,
+            "timestamp": time.time()
+        }
+
+        log.info(
+            f"SHIBL TRADE RESULT: {order_id} | "
+            f"{result} | Profit: {profit}"
+        )
+
+    except Exception as e:
+        log.exception(
+            f"Trade result tracking failed: {order_id}"
+        )
+
+        trade_results[str(order_id)] = {
+            "status": "pending",
+            "profit": None,
+            "completed": False,
+            "error": str(e)
+        }
+
+# ==================================================
+# TRADE RESULTS API
+# ==================================================
+
+@app.get("/api/trade-results")
+async def get_trade_results():
+
+    trades = list(trade_results.values())
+
+    trades.sort(
+        key=lambda x: x.get("timestamp", 0),
+        reverse=True
+    )
+
+    completed = [
+        t for t in trades
+        if t.get("completed") is True
+    ]
+
+    wins = sum(
+        1 for t in completed
+        if str(t.get("status", "")).lower() in ["win", "won"]
+    )
+
+    losses = sum(
+        1 for t in completed
+        if str(t.get("status", "")).lower() in ["loose", "loss", "lost"]
+    )
+
+    total_profit = sum(
+        float(t.get("profit") or 0)
+        for t in completed
+    )
+
+    win_rate = (
+        round((wins / len(completed)) * 100, 2)
+        if completed else 0
+    )
+
+    return {
+        "success": True,
+        "total": len(trades),
+        "completed": len(completed),
+        "pending": len(trades) - len(completed),
+        "wins": wins,
+        "losses": losses,
+        "win_rate": win_rate,
+        "total_profit": round(total_profit, 2),
+        "trades": trades
+    } 
+
 
 
 # ==================================================
@@ -544,7 +650,6 @@ class DemoOrder(BaseModel):
 
 @app.post("/api/demo/order")
 async def demo_order(order: DemoOrder):
-
     direction = order.direction.upper()
 
     if direction not in ["CALL", "PUT"]:
@@ -560,33 +665,65 @@ async def demo_order(order: DemoOrder):
         )
 
     try:
-        result = await asyncio.to_thread(
-            client.buy,
+        accepted, buy_info = await client.buy(
             order.amount,
             order.asset,
-            direction,
+            direction.lower(),
             order.duration
+        )
+
+        if not accepted:
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "message": "Quotex rejected the order",
+                    "broker_response": str(buy_info)
+                }
+            )
+
+        if not isinstance(buy_info, dict):
+            raise HTTPException(
+                status_code=502,
+                detail="Invalid order confirmation from Quotex"
+            )
+
+        order_id = buy_info.get("id")
+
+        if not order_id:
+            raise HTTPException(
+                status_code=502,
+                detail="Order ID missing. Execution is not confirmed."
+            )
+
+        # START TRADE RESULT TRACKING
+        asyncio.create_task(
+            track_trade_result(str(order_id), order.duration)
         )
 
         return {
             "success": True,
-            "status": "submitted",
+            "status": "accepted",
             "executed": True,
             "simulated": False,
+            "order_id": str(order_id),
             "order": {
                 "asset": order.asset,
                 "direction": direction,
                 "amount": order.amount,
                 "duration": order.duration
             },
-            "result": result,
+            "broker_response": buy_info,
             "timestamp": time.time()
         }
 
+    except HTTPException:
+        raise
+
     except Exception as e:
+        log.exception("SHIBL order execution failed")
         raise HTTPException(
-            status_code=500,
-            detail=f"Order failed: {str(e)}"
+            status_code=502,
+            detail=f"Order execution failed: {str(e)}"
         ) 
 
 # ==================================================
@@ -614,3 +751,4 @@ async def api_info():
         },
         "real_trading": False
     }
+
