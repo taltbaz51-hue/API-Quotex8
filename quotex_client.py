@@ -1,107 +1,76 @@
+"""SHIBL browser-first Quotex adapter.
 
-"""Unofficial PyQuotex adapter — DEMO market data only."""
-import os
-import asyncio
-from typing import Any
+Server-side Quotex credentials and PyQuotex login are disabled.
+Market/account data must come through a separately authenticated,
+authorized browser bridge. No data is fabricated here.
+"""
 
-_client = None
-_connected = False
-_message = "Not connected"
-_lock = asyncio.Lock()
-
-
-async def connect_demo():
-    global _client, _connected, _message
-
-    email = os.getenv("QUOTEX_EMAIL", "").strip()
-    password = os.getenv("QUOTEX_PASSWORD", "")
-
-    if not email or not password:
-        _message = "Missing QUOTEX_EMAIL or QUOTEX_PASSWORD environment variables."
-        return False, _message
-
-    try:
-        from pyquotex.stable_api import Quotex
-        from pyquotex.utils.account_type import AccountType
-
-        async with _lock:
-            if _client is None:
-                _client = Quotex(
-                    email=email,
-                    password=password,
-                    lang="en",
-                    host="quotex.com",
-                )
-
-            if not await _client.check_connect():
-                _client.account_is_demo = 1
-                ok, reason = await _client.connect()
-                if not ok:
-                    _connected = False
-                    _message = str(reason)
-                    return False, _message
-
-            await _client.change_account(AccountType.DEMO)
-            _connected = True
-            _message = "Connected to DEMO account; market data only."
-            return True, _message
-
-    except Exception as exc:
-        _connected = False
-        _message = f"{type(exc).__name__}: {exc}"
-        return False, _message
+_message = (
+    "Quotex browser bridge is not paired. "
+    "Server-side login is disabled."
+)
 
 
-async def get_candles(symbol: str, period: int = 60):
-    if not _connected or _client is None:
-        raise RuntimeError("Quotex DEMO is not connected.")
+def normalize_mode(mode: str) -> str:
+    value = str(mode).strip().upper()
+    if value in ("DEMO", "PRACTICE"):
+        return "PRACTICE"
+    if value in ("REAL", "LIVE"):
+        return "REAL"
+    raise ValueError("Account type must be PRACTICE or REAL")
 
-    symbol = symbol.strip().upper()
-    if not symbol:
-        raise ValueError("Missing symbol.")
 
-    async with _lock:
-        await _client.start_candles_stream(symbol, period)
-        data = await _client.get_realtime_candles(symbol, period)
+def normalize_symbol(symbol: str) -> str:
+    value = str(symbol or "").strip().upper()
+    is_otc = value.endswith(" OTC") or value.endswith("_OTC")
 
-    if not data:
-        return []
+    if is_otc:
+        value = value[:-4].strip()
 
-    if isinstance(data, dict):
-        data = list(data.values())
+    value = value.replace("/", "").replace(" ", "")
+    prefix = "#" if value.startswith("#") else ""
+    body = value[1:] if prefix else value
+    if not body or not body.isalnum():
+        raise ValueError("Invalid market symbol.")
+    return prefix + body + ("_otc" if is_otc else "")
 
-    result = []
-    for candle in data:
-        if not isinstance(candle, dict):
-            continue
 
-        item = {}
-        for key in ("time", "open", "high", "low", "close", "volume"):
-            value = candle.get(key)
-            if value is not None:
-                item[key] = value
+async def connect_account(account_type="PRACTICE"):
+    normalize_mode(account_type)
+    return False, _message
 
-        if item:
-            result.append(item)
 
-    return result[-500:]
+async def get_account():
+    raise RuntimeError(_message)
+
+
+async def get_assets(market="STANDARD"):
+    category = str(market).strip().upper()
+    if category not in ("STANDARD", "OTC"):
+        raise ValueError("Market must be STANDARD or OTC.")
+    raise RuntimeError(_message)
+
+
+async def switch_asset(symbol, period=60):
+    normalize_symbol(symbol)
+    raise RuntimeError(_message)
+
+
+async def get_candles(symbol, period=60):
+    normalize_symbol(symbol)
+    raise RuntimeError(_message)
 
 
 def connection_status():
     return {
-        "connected": _connected,
-        "source": "PyQuotex unofficial",
-        "account_mode": "DEMO",
+        "connected": False,
+        "source": "browser_bridge",
+        "account_mode": None,
         "read_only": True,
+        "account_verified": False,
         "message": _message,
     }
 
 
 async def close_client():
-    global _connected, _client
-
-    if _client is not None:
-        await _client.close()
-        _client = None
-
-    _connected = False
+    return None

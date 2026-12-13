@@ -2,7 +2,7 @@
 """
 SHIBL - QUOTEX API
 Unified ASGI Application
-Version: 2.1.0
+Version: 0.3.2
 
 Run:
 uvicorn app:app --host 0.0.0.0 --port $PORT
@@ -33,7 +33,7 @@ async def server_info():
         "success": True,
         "service": "SHIBL",
         "broker": "Quotex",
-        "version": "2.1.0",
+        "version": "0.3.2",
         "server": "online",
         "mode": "DEMO_ONLY",
         "endpoints": {

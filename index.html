@@ -4,9 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="شبل التداول — واجهة التحليل الشبكي الكوني والسيرفر الموحد">
+  <meta name="description" content="𓃦 شـبـل الـتـداول 𓃦 — واجهة التحليل الشبكي الكوني والسيرفر الموحد">
   <meta name="theme-color" content="#030304">
-  <title>شبل التداول</title>
+  <title>𓃦 شـبـل الـتـداول 𓃦</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script>
     globalThis.tailwind = globalThis.tailwind || {};
@@ -34,7 +34,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <script>document.documentElement.classList.add('owner-gate-pending');</script>
   <style>
+    html.owner-gate-pending #shiblAppRoot { visibility: hidden; }
+    #ownerEntryGate { position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 22px; background: radial-gradient(circle at 50% 20%, rgba(245,196,67,.13), transparent 42%), rgba(3,3,4,.98); }
+    #ownerEntryGate.hidden { display: none; }
     @property --ribbon-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
     .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
     body {
@@ -177,7 +181,17 @@
   </style>
 </head>
 <body class="text-lux-text font-body min-h-screen antialiased selection:bg-gold-pure selection:text-obsidian-void">
-  <div class="min-h-screen w-full max-w-2xl mx-auto px-4 py-4 flex flex-col gap-5">
+  <div id="ownerEntryGate" class="hidden" dir="rtl">
+    <div class="glossy-card w-full max-w-sm rounded-2xl border border-gold-pure/60 p-6 flex flex-col gap-4 text-center">
+      <div class="mx-auto w-16 h-16 rounded-2xl border border-gold-pure/60 bg-obsidian-void flex items-center justify-center text-gold-bright"><span class="material-symbols-outlined text-4xl">lock</span></div>
+      <h2 class="font-headline text-xl font-bold text-gold-bright">دخول شبل — جهاز المالك</h2>
+      <p class="text-xs text-lux-muted">أدخل رمز المالك لفتح شبل على هذا الجهاز المعتمد.</p>
+      <input id="ownerEntryPin" type="password" autocomplete="current-password" placeholder="رمز الدخول" dir="ltr" class="w-full h-12 px-4 rounded-xl bg-obsidian-void border border-gold-pure/40 text-center text-gold-bright font-mono tracking-widest outline-none" onkeydown="if(event.key==='Enter')submitOwnerEntry()">
+      <p id="ownerEntryError" class="hidden text-xs text-loss-red"></p>
+      <button id="ownerEntrySubmit" type="button" onclick="submitOwnerEntry()" class="glass-btn glass-btn-gold h-12 rounded-xl font-bold text-sm">دخول إلى شبل</button>
+    </div>
+  </div>
+  <div id="shiblAppRoot" class="min-h-screen w-full max-w-2xl mx-auto px-4 py-4 flex flex-col gap-5">
     <div id="topSilverBar" class="silver-top-bar rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-mono">
       <div class="flex items-center gap-2 flex-wrap">
         <span class="px-2 py-0.5 rounded bg-obsidian-void/80 text-silver-bright border border-silver-pure/40">الصفقات: <b id="topTradesCount">0</b></span>
@@ -192,14 +206,14 @@
         <div class="relative w-16 h-16 rounded-2xl overflow-hidden bg-obsidian-void border-2 border-silver-pure shadow-lg shrink-0">
           <img class="lion-face-img w-full h-full object-cover object-center scale-110 contrast-125" alt="صورة البوت" referrerpolicy="no-referrer">
           <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent"></div>
-          <span class="absolute bottom-0.5 inset-x-0 text-center font-body text-[9px] font-bold text-silver-bright">شبل التداول</span>
+          <span class="absolute bottom-0.5 inset-x-0 text-center font-body text-[9px] font-bold text-silver-bright">𓃦 شـبـل الـتـداول 𓃦</span>
         </div>
         <div class="flex flex-col">
           <div class="flex items-center gap-1.5">
-            <h1 class="font-headline text-base font-bold text-silver-bright" data-i18n="brandTitle">شبل التداول</h1>
+            <h1 class="font-headline text-base font-bold text-silver-bright" data-i18n="brandTitle">𓃦 شـبـل الـتـداول 𓃦</h1>
             <span id="modeHeaderTag" class="px-2 py-0.5 rounded bg-silver-pure/20 border border-silver-pure/50 font-mono text-[10px] font-bold text-silver-bright">DEMO</span>
           </div>
-          <p class="font-body text-xs text-silver-pure"><span data-i18n="brandSub">التحليل الشبكي الكوني</span> • <span id="liveClock" class="font-mono text-silver-bright" dir="ltr">00:00:00</span></p>
+          <p class="font-body text-xs text-silver-pure"><span data-i18n="brandSub">التحليل الشبكي الكوني</span> • <span id="liveClock" class="font-mono text-silver-bright" dir="ltr">وقت المنصة غير متاح</span></p>
         </div>
       </div>
       <div class="flex items-center gap-1.5">
@@ -296,10 +310,10 @@
         <div class="relative w-32 h-32 rounded-full overflow-hidden border-2 border-silver-bright shadow-2xl bg-obsidian-void">
           <img class="lion-face-img w-full h-full object-cover object-center scale-110 contrast-125" alt="صورة البوت" referrerpolicy="no-referrer">
           <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent"></div>
-          <div class="absolute bottom-2 inset-x-3 py-0.5 rounded-full backdrop-blur-md bg-obsidian-void/85 border border-silver-pure/80"><span class="font-body text-[11px] font-bold text-silver-bright">شبل التداول</span></div>
+          <div class="absolute bottom-2 inset-x-3 py-0.5 rounded-full backdrop-blur-md bg-obsidian-void/85 border border-silver-pure/80"><span class="font-body text-[11px] font-bold text-silver-bright">𓃦 شـبـل الـتـداول 𓃦</span></div>
         </div>
         <div class="flex flex-col items-center gap-1">
-          <h2 class="font-display text-2xl font-bold gold-foil-text" data-i18n="brandTitle">شبل التداول</h2>
+          <h2 class="font-display text-2xl font-bold gold-foil-text" data-i18n="brandTitle">𓃦 شـبـل الـتـداول 𓃦</h2>
           <p class="font-body text-xs text-lux-muted max-w-prose" data-i18n="heroDesc">شبكة الكرة الأرضية للتحليلات الكونية — يعمل التنفيذ الفعلي فقط بعد الاتصال الحقيقي بالسيرفر الموحد</p>
         </div>
         <span id="lionPoseLabel" class="font-label text-xs text-silver-bright bg-obsidian-void/90 px-3 py-1 rounded-full border border-silver-pure/50" data-i18n="lionReady">بانتظار الاتصال الحقيقي بالسيرفر الموحد</span>
@@ -363,7 +377,7 @@
         <article class="rounded-xl bg-obsidian-void/90 border border-silver-pure/45 p-4 flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-12 h-12 rounded-xl overflow-hidden border border-silver-bright/60 bg-obsidian-card shrink-0"><img class="lion-face-img w-full h-full object-cover" alt="صورة البوت" referrerpolicy="no-referrer"></div>
-            <div class="flex flex-col gap-0.5 min-w-0"><b id="mainStratName" class="font-title text-sm font-bold text-gold-bright">استراتيجية شبل التداول</b><small id="mainStratDesc" class="font-body text-xs text-lux-muted">استراتيجية التداول الرئيسية للبوت</small></div>
+            <div class="flex flex-col gap-0.5 min-w-0"><b id="mainStratName" class="font-title text-sm font-bold text-gold-bright">استراتيجية شـبـل الـتـداول</b><small id="mainStratDesc" class="font-body text-xs text-lux-muted">استراتيجية التداول الرئيسية للبوت</small></div>
           </div>
           <button type="button" data-strategy="SHIBL_MAIN_STRATEGY" role="switch" aria-checked="false" onclick="toggleStrategy(this)" class="glass-btn relative inline-flex items-center justify-start w-14 h-8 shrink-0 rounded-full p-1"><span class="w-5 h-5 rounded-full bg-lux-muted transition-colors"></span></button>
         </article>
@@ -386,11 +400,11 @@
       <section class="glossy-card rounded-2xl border border-silver-pure/45 p-5 flex flex-col items-center gap-4 text-center">
         <header class="w-full flex items-center justify-between"><h3 class="font-headline text-base font-bold text-silver-bright" data-i18n="powerSectionTitle">التحكم بالتشغيل والتنفيذ الفعلي</h3><span class="material-symbols-outlined text-gold-bright">bolt</span></header>
         <div class="relative w-72 h-72 rounded-full overflow-hidden flex items-center justify-center bg-obsidian-void border-2 border-silver-bright/75 shadow-2xl">
-          <img class="lion-face-img absolute inset-0 w-full h-full object-cover scale-105" alt="صورة البوت شبل التداول" referrerpolicy="no-referrer">
+          <img class="lion-face-img absolute inset-0 w-full h-full object-cover scale-105" alt="صورة البوت شـبـل الـتـداول" referrerpolicy="no-referrer">
           <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/60"></div>
           <div class="lion-ring-spin pointer-events-none absolute inset-4 rounded-full border border-dashed border-silver-bright/75"></div>
           <div id="wolfScanLine" class="scan-line-bot hidden"></div>
-          <button id="power" type="button" onclick="startSystem()" class="glass-btn relative z-10 w-32 h-32 rounded-full text-gold-bright flex flex-col items-center justify-center gap-1"><span class="material-symbols-outlined text-3xl">power_settings_new</span><span id="powerText" class="font-label text-sm font-bold" data-i18n="powerStart">تشغيل شبل التداول</span></button>
+          <button id="power" type="button" onclick="startSystem()" class="glass-btn relative z-10 w-32 h-32 rounded-full text-gold-bright flex flex-col items-center justify-center gap-1"><span class="material-symbols-outlined text-3xl">power_settings_new</span><span id="powerText" class="font-label text-sm font-bold" data-i18n="powerStart">تشغيل شـبـل الـتـداول</span></button>
         </div>
         <p id="status" class="font-body text-sm text-loss-red" data-i18n="botIdleStatus">مقفول — لن يعمل البوت ولن ينفذ أي صفقة إلا بعد الاتصال الحقيقي بالسيرفر الموحد</p>
         <button type="button" onclick="triggerExecuteOrderButton()" class="glass-btn execute-power-btn w-full h-14 px-5 inline-flex items-center justify-center gap-3 rounded-xl"><span class="material-symbols-outlined text-2xl text-gold-bright">bolt</span><span class="font-headline text-base font-bold">دخول الصفقة الآن — تنفيذ فعلي (بعد جلب الحساب)</span></button>
@@ -408,13 +422,13 @@
       </section>
 
       <!-- خصوصية المالك من تحت (تحتوي على رابط السيرفر الأساسي فقط) -->
-      <section id="privateOwnerSection" class="glossy-card rounded-2xl border border-silver-pure/45 p-5 flex flex-col gap-4">
+      <section id="privateOwnerSection" class="hidden glossy-card rounded-2xl border border-silver-pure/45 p-5 flex flex-col gap-4">
         <header class="flex items-center justify-between">
           <div class="flex items-center gap-2"><span class="material-symbols-outlined text-gold-bright">lock</span><h3 class="font-headline text-base font-bold text-silver-bright" data-i18n="privacyTitle">إعدادات الخصوصية (للمالك فقط)</h3></div>
           <span id="ownerStateBadge" class="px-2.5 py-0.5 rounded-full bg-obsidian-void border border-obsidian-border font-mono text-[10px] text-lux-muted">LOCKED</span>
         </header>
         <div id="ownerLockView" class="flex flex-col gap-3">
-          <p class="font-body text-xs text-lux-muted">قسم خاص بالمالك في أسفل الصفحة لربط السيرفر الأساسي الموحد وإدارة البوت. الرمز الافتراضي: 0000</p>
+          <p class="font-body text-xs text-lux-muted">منطقة المالك محمية على السيرفر. لا تشارك رمز المالك مع أي شخص.</p>
           <div class="flex gap-2">
             <input id="ownerPinInput" type="password" placeholder="••••" dir="ltr" onkeydown="if(event.key==='Enter')unlockOwnerVault()" class="flex-1 h-11 px-4 rounded-lg bg-obsidian-void border border-obsidian-border text-silver-bright font-mono text-center text-lg tracking-widest outline-none">
             <button type="button" onclick="unlockOwnerVault()" class="glass-btn glass-btn-gold h-11 px-5 rounded-lg font-label text-sm font-bold">دخول</button>
@@ -446,6 +460,12 @@
             <div class="flex items-center justify-between"><b class="font-title text-xs text-silver-bright">الحسابات المتداولة من السيرفر</b><span id="ownerAccountsCount" class="font-mono text-xs text-profit-green">0</span></div>
             <div id="ownerAccountsList" class="flex flex-col gap-2 text-xs text-lux-muted"><div class="p-3 rounded-lg bg-obsidian-card border border-obsidian-border text-center">لا توجد حسابات مسجلة حتى يتصل السيرفر</div></div>
           </div>
+          <div class="flex flex-col gap-2 bg-obsidian-void/80 p-3.5 rounded-xl border border-obsidian-border">
+            <b class="font-title text-xs text-silver-bright">إدارة مفاتيح الاشتراك والحسابات</b>
+            <div class="grid grid-cols-2 gap-2"><label class="flex flex-col gap-1 text-[10px] text-lux-muted">مدة الاشتراك<select id="ownerKeyDuration" class="h-10 px-2 rounded-lg bg-obsidian-void border border-obsidian-border text-xs text-lux-text"><option value="1">ساعة واحدة</option><option value="3">3 ساعات</option><option value="6">6 ساعات</option><option value="12">12 ساعة</option><option value="24">24 ساعة</option><option value="168">أسبوع</option><option value="720" selected>شهر (30 يوم)</option><option value="2160">3 أشهر</option><option value="8760">سنة</option><option value="0">مفتوح — دون انتهاء</option></select></label><button type="button" onclick="createOwnerKey()" class="glass-btn glass-btn-gold self-end h-10 rounded-lg text-xs font-bold">إنشاء مفتاح</button></div>
+            <div id="ownerNewKeyOutput" dir="ltr" class="font-mono text-xs text-profit-green break-all select-all">لم يتم إنشاء مفتاح بعد</div>
+            <button type="button" onclick="loadOwnerSubscriptions()" class="glass-btn h-9 rounded-lg text-xs">تحديث قائمة المشتركين</button>
+          </div>
           <div class="flex items-center gap-2 pt-2 border-t border-obsidian-border">
             <input id="newOwnerPinInput" type="password" placeholder="تعيين رمز خصوصية جديد" dir="ltr" class="flex-1 h-10 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-xs outline-none">
             <button type="button" onclick="saveNewOwnerPin()" class="glass-btn glass-btn-gold h-10 px-4 rounded-lg text-xs font-bold">تحديث</button>
@@ -456,8 +476,8 @@
     </main>
 
     <footer class="text-center py-4 flex flex-col items-center gap-1">
-      <span class="font-label text-sm font-bold text-silver-bright">شبل التداول</span>
-      <p class="font-body text-xs text-lux-muted">شبل التداول © 2026 — GitHub Pages</p>
+      <span class="font-label text-sm font-bold text-silver-bright">𓃦 شـبـل الـتـداول 𓃦</span>
+      <p class="font-body text-xs text-lux-muted">شـبـل الـتـداول © 2026 — GitHub Pages</p>
     </footer>
   </div>
 
@@ -479,18 +499,18 @@
       function setText(id, txt) { var el = byId(id); if (el) el.textContent = String(txt); }
       function setImgSafe(img, url) { if (!img) return; img.src = url; img.onerror = function () { img.onerror = null; img.src = FALLBACK_SVG; }; }
       document.querySelectorAll('.lion-face-img').forEach(function (img) { setImgSafe(img, LION_FACE_URL); });
-  
+
       var STANDARD_PAIRS = ['EUR/USD','GBP/USD','USD/JPY','USD/CHF','AUD/USD','USD/CAD','NZD/USD','EUR/GBP','EUR/JPY','GBP/JPY','AUD/JPY','EUR/AUD','GBP/CHF','XAU/USD','XAG/USD','BTC/USD','ETH/USD'];
       var OTC_PAIRS = ['EUR/USD OTC','GBP/USD OTC','USD/JPY OTC','USD/CHF OTC','AUD/USD OTC','USD/CAD OTC','NZD/USD OTC','EUR/GBP OTC','EUR/JPY OTC','GBP/JPY OTC','AUD/JPY OTC','EUR/AUD OTC','USD/BRL OTC','USD/INR OTC','USD/PKR OTC','USD/TRY OTC','USD/IDR OTC','USD/MXN OTC','XAU/USD OTC','BTC/USD OTC'];
       var activeMarketFile = 'STANDARD', activeTimeframeMins = 1, plannedPair = '', plannedDirection = '', lastTriggerKey = '';
       var accountMode = 'DEMO', serverConnected = false, accountSynced = false, serverApiBase = '', serverWsUrl = '', serverPlatformUrl = '', serverSocket = null;
       var running = false, engineTimer = null, lionMoveTimer = null, lionBusy = false, audioCtx = null, keepAliveSource = null, wakeLockObj = null, toastTimer = null;
       var reconnectTimer = null, reconnectAttempts = 0, manualDisconnect = false;
-      var tradeCount = 0, winCount = 0, lossCount = 0, winAmount = 0, lossAmount = 0, sessionProfit = 0, lastVerifiedBalance = null, ownerPin = '0000', currentLang = 'ar';
+      var tradeCount = 0, winCount = 0, lossCount = 0, winAmount = 0, lossAmount = 0, sessionProfit = 0, lastVerifiedBalance = null, ownerSession = '', currentLang = 'ar';
       var activeTradeNodeIdx = -1, lionNodeStep = 0;
 
       var I18N = {
-        ar: { brandTitle:'شبل التداول', brandSub:'التحليل الشبكي الكوني', disconnected:'غير متصل', connected:'متصل', serverStatusTitle:'حالة السيرفر الموحد ونوع الحساب', srvLinkLabel:'السيرفر', accModeLabel:'نوع الحساب', accFetchLabel:'مزامنة الحساب', notSyncedShort:'بانتظار السيرفر', syncedShort:'متزامن', reloadLoginBtn:'فتح / تحديث المنصة', extTabBtn:'تبويب مستقل', fullscreenBtn:'تكبير', collapseBtn:'طيّ', heroDesc:'شبكة الكرة الأرضية للتحليلات الكونية — يعمل التنفيذ الفعلي فقط بعد الاتصال الحقيقي بالسيرفر الموحد', lionReady:'بانتظار الاتصال الحقيقي بالسيرفر الموحد', kpiTitle:'العدادات الحية', awaitingServer:'غير مسجل — الأرقام 0.00', profitLabel:'صافي الأرباح', tfStatLabel:'فريم التداول', stakeStatLabel:'مبلغ الصفقة الثابت', selectAccTypeTitle:'اختر نوع الحساب (ديمو أو لايف):', demoAcc:'حساب ديمو (DEMO)', liveAcc:'حساب لايف (LIVE)', navGlobe:'الشبكة', navPlatform:'المنصة', navScanner:'الأزواج', navRisk:'المخاطر', platTitle:'منصة التداول (إدارة السيرفر الموحد)', globeTitle:'شبكة الكرة الأرضية والتحليلات الكونية', globeSub:'مسح الشبكة العالمية ونبض الأسواق المباشر', engineReady:'الشبكة الكونية جاهزة — بانتظار جلب الحساب', entryToneBtn:'نغمة التنفيذ', winToneBtn:'نغمة الربح', scannerTitle:'ملفات الأزواج (عادي وOTC) والفريمات', scannerSub:'يستقبل الإشارات الحقيقية من السيرفر الموحد فقط — لا يوجد تخمين وهمي', stopped:'بانتظار الحساب', scannerIdleMsg:'لن يبدأ البوت أو ينفذ أي صفقة وهمية إلا بعد الاتصال الحقيقي بالسيرفر الموحد وجلب بيانات الحساب', strategiesTitle:'استراتيجية التداول (واحدة فقط)', strategiesSub:'تُضبط وتُسمى من إعدادات الخصوصية للمالك', settingsTitle:'المخاطر الثابتة وإيقاف المسار التلقائي', saveBtn:'حفظ الإعدادات الثابتة', powerSectionTitle:'التحكم بالتشغيل والتنفيذ الفعلي', powerStart:'تشغيل شبل التداول', powerRunning:'شبل التداول يعمل 24/7', botIdleStatus:'مقفول — لن يعمل البوت ولن ينفذ أي صفقة إلا بعد الاتصال الحقيقي بالسيرفر الموحد', testWinBtn:'معاينة حركة وزئير وجه الأسد الحقيقي (بدون تنفيذ صفقة)', logTitle:'سجل الصفقات الحقيقية', logSub:'يسجل الصفقات المنفذة فعلياً بعد جلب الحساب فقط', noTradesMsg:'0 صفقات — لن تُسجل أي صفقة وهمية قبل ربط الحساب', privacyTitle:'إعدادات الخصوصية (للمالك فقط)' },
+        ar: { brandTitle:'𓃦 شـبـل الـتـداول 𓃦', brandSub:'التحليل الشبكي الكوني', disconnected:'غير متصل', connected:'متصل', serverStatusTitle:'حالة السيرفر الموحد ونوع الحساب', srvLinkLabel:'السيرفر', accModeLabel:'نوع الحساب', accFetchLabel:'مزامنة الحساب', notSyncedShort:'بانتظار السيرفر', syncedShort:'متزامن', reloadLoginBtn:'فتح / تحديث المنصة', extTabBtn:'تبويب مستقل', fullscreenBtn:'تكبير', collapseBtn:'طيّ', heroDesc:'شبكة الكرة الأرضية للتحليلات الكونية — يعمل التنفيذ الفعلي فقط بعد الاتصال الحقيقي بالسيرفر الموحد', lionReady:'بانتظار الاتصال الحقيقي بالسيرفر الموحد', kpiTitle:'العدادات الحية', awaitingServer:'غير مسجل — الأرقام 0.00', profitLabel:'صافي الأرباح', tfStatLabel:'فريم التداول', stakeStatLabel:'مبلغ الصفقة الثابت', selectAccTypeTitle:'اختر نوع الحساب (ديمو أو لايف):', demoAcc:'حساب ديمو (DEMO)', liveAcc:'حساب لايف (LIVE)', navGlobe:'الشبكة', navPlatform:'المنصة', navScanner:'الأزواج', navRisk:'المخاطر', platTitle:'منصة التداول (إدارة السيرفر الموحد)', globeTitle:'شبكة الكرة الأرضية والتحليلات الكونية', globeSub:'مسح الشبكة العالمية ونبض الأسواق المباشر', engineReady:'الشبكة الكونية جاهزة — بانتظار جلب الحساب', entryToneBtn:'نغمة التنفيذ', winToneBtn:'نغمة الربح', scannerTitle:'ملفات الأزواج (عادي وOTC) والفريمات', scannerSub:'يستقبل الإشارات الحقيقية من السيرفر الموحد فقط — لا يوجد تخمين وهمي', stopped:'بانتظار الحساب', scannerIdleMsg:'لن يبدأ البوت أو ينفذ أي صفقة وهمية إلا بعد الاتصال الحقيقي بالسيرفر الموحد وجلب بيانات الحساب', strategiesTitle:'استراتيجية التداول (واحدة فقط)', strategiesSub:'تُضبط وتُسمى من إعدادات الخصوصية للمالك', settingsTitle:'المخاطر الثابتة وإيقاف المسار التلقائي', saveBtn:'حفظ الإعدادات الثابتة', powerSectionTitle:'التحكم بالتشغيل والتنفيذ الفعلي', powerStart:'تشغيل شـبـل الـتـداول', powerRunning:'شـبـل الـتـداول يعمل 24/7', botIdleStatus:'مقفول — لن يعمل البوت ولن ينفذ أي صفقة إلا بعد الاتصال الحقيقي بالسيرفر الموحد', testWinBtn:'معاينة حركة وزئير وجه الأسد الحقيقي (بدون تنفيذ صفقة)', logTitle:'سجل الصفقات الحقيقية', logSub:'يسجل الصفقات المنفذة فعلياً بعد جلب الحساب فقط', noTradesMsg:'0 صفقات — لن تُسجل أي صفقة وهمية قبل ربط الحساب', privacyTitle:'إعدادات الخصوصية (للمالك فقط)' },
         en: { brandTitle:'Shibl Trading', brandSub:'Global Quant Grid', disconnected:'Disconnected', connected:'Connected', serverStatusTitle:'Unified Server & Account Mode', srvLinkLabel:'Server', accModeLabel:'Account Type', accFetchLabel:'Account Sync', notSyncedShort:'Awaiting Server', syncedShort:'Synced', reloadLoginBtn:'Open / Reload Platform', extTabBtn:'New Tab', fullscreenBtn:'Expand', collapseBtn:'Collapse', heroDesc:'3D Globe Analytics Network — live execution activates only after unified server sync', lionReady:'Awaiting Unified Server Sync', kpiTitle:'Live Counters', awaitingServer:'Not Synced — $0.00', profitLabel:'Net Profit', tfStatLabel:'Timeframe', stakeStatLabel:'Fixed Stake', selectAccTypeTitle:'Select Account Type (DEMO or LIVE):', demoAcc:'Demo Account (DEMO)', liveAcc:'Live Account (LIVE)', navGlobe:'Globe', navPlatform:'Platform', navScanner:'Pairs', navRisk:'Risk', platTitle:'Trading Platform (Unified Server)', globeTitle:'3D Earth Network & Quant Analytics', globeSub:'Global spherical mesh & live spectrum waves', engineReady:'Globe network ready — awaiting account sync', entryToneBtn:'Execute Tone', winToneBtn:'Win Tone', scannerTitle:'Pair Files (Standard & OTC) & Timeframes', scannerSub:'Uses verified server signals after account sync — zero random guessing', stopped:'Locked (No Account)', scannerIdleMsg:'Bot will not start or execute any trades until verified central server connection', strategiesTitle:'Trading Strategy (Single Slot)', strategiesSub:'Configured from Owner Privacy Settings', settingsTitle:'Fixed Risk & Auto-Stop Targets ($)', saveBtn:'Save Fixed Settings', powerSectionTitle:'Bot Control & Verified Execution', powerStart:'Start Shibl Trading', powerRunning:'Shibl Trading Active 24/7', botIdleStatus:'Locked — Requires verified central server connection and account sync', testWinBtn:'Preview Lion Face Roar (Visual Only — No Trade)', logTitle:'Real Trade Log', logSub:'Logs verified trades only after account sync', noTradesMsg:'0 trades — no fake trades recorded before account sync', privacyTitle:'Owner Privacy Settings (Owner Only)' }
       };
 
@@ -515,7 +535,7 @@
       function updateSavedLinksBadge(has) { var b = byId('savedLinksBadge'); if (!b) return; b.textContent = has ? 'محفوظ نهائياً على جهازك' : 'غير محفوظ'; b.className = 'font-mono text-[10px] ' + (has ? 'text-profit-green' : 'text-lux-muted'); }
       window.persistOwnerLinks = function () {
         try {
-          var cfg = { apiUrl: byId('serverApiUrl') ? byId('serverApiUrl').value.trim() : '', adminKey: byId('ownerAdminKey') ? byId('ownerAdminKey').value.trim() : '', autoConnect: byId('autoConnectSaved') ? !!byId('autoConnectSaved').checked : false };
+          var cfg = { apiUrl: byId('serverApiUrl') ? byId('serverApiUrl').value.trim() : '', autoConnect: byId('autoConnectSaved') ? !!byId('autoConnectSaved').checked : false };
           localStorage.setItem(OWNER_CONFIG_KEY, JSON.stringify(cfg));
           updateSavedLinksBadge(!!cfg.apiUrl);
         } catch (e) {}
@@ -530,14 +550,14 @@
 
       function loadSavedOwnerConfig() {
         try {
-          var sp = localStorage.getItem('shiblTradingPin'); if (sp) ownerPin = sp;
+
           var ss = localStorage.getItem('shiblMainStrategy'); if (ss) { var so = JSON.parse(ss); if (so && so.name) setText('mainStratName', so.name); if (so && so.desc) setText('mainStratDesc', so.desc); }
           var sr = localStorage.getItem('shiblFixedRisk'); if (sr) { var ro = JSON.parse(sr); if (ro) { if (byId('fixedStake')) byId('fixedStake').value = ro.fixedStake || 0; if (byId('maxTrades')) byId('maxTrades').value = ro.maxTrades || 0; if (byId('stopProfit')) byId('stopProfit').value = ro.stopProfit || 0; if (byId('stopLoss')) byId('stopLoss').value = ro.stopLoss || 0; setText('stakeStat', '$' + Number(ro.fixedStake || 0).toFixed(2)); } }
           var rawCfg = localStorage.getItem(OWNER_CONFIG_KEY);
           if (rawCfg) {
             var cfg = JSON.parse(rawCfg);
             if (cfg && cfg.apiUrl) { if (byId('serverApiUrl')) byId('serverApiUrl').value = cfg.apiUrl; var au = parseValidUrl(cfg.apiUrl, ['https:', 'http:']); if (au) serverApiBase = au.origin + au.pathname.replace(/\/$/, ''); }
-            if (cfg && cfg.adminKey && byId('ownerAdminKey')) byId('ownerAdminKey').value = cfg.adminKey;
+
             if (cfg && byId('autoConnectSaved')) byId('autoConnectSaved').checked = !!cfg.autoConnect;
             updateSavedLinksBadge(!!(cfg && cfg.apiUrl));
             if (cfg && cfg.autoConnect && serverApiBase) setTimeout(function () { window.connectServer(true); }, 500);
@@ -631,23 +651,50 @@
         setText('capitalLabelTitle', currentLang === 'ar' ? (accountMode === 'DEMO' ? 'رصيد الحساب (DEMO)' : 'رصيد الحساب اللايف (LIVE)') : (accountMode === 'DEMO' ? 'Account Balance (DEMO)' : 'Live Account Balance (LIVE)'));
       }
 
-      function getServerManagedPlatformUrl() { if (serverPlatformUrl) return serverPlatformUrl; if (serverApiBase && serverConnected) return serverApiBase + '/api/platform-proxy'; return ''; }
-      window.openPlatformInsideBotWindow = function () {
-        var url = getServerManagedPlatformUrl();
-        if (!serverConnected || !url) { notify('اربط السيرفر الأساسي من خصوصية المالك أولاً'); return; }
-        var ifr = byId('platformIframe'), col = byId('inBotPlatformCollapsed'), wel = byId('platformWelcomeBox');
+      function getServerManagedPlatformUrl() { if (serverApiBase && ownerSession) return serverApiBase + '/browser/'; return ''; }
+      window.openPlatformInsideBotWindow = async function () {
+        var ifr = byId('platformIframe');
+        var col = byId('inBotPlatformCollapsed');
+        var wel = byId('platformWelcomeBox');
+
+        if (ifr) {
+          ifr.classList.add('hidden');
+          ifr.removeAttribute('src');
+        }
         if (col) col.classList.add('hidden');
         if (wel) wel.classList.add('hidden');
-        if (ifr) { ifr.classList.remove('hidden'); ifr.src = url; }
-        notify('تم تحديث المنصة عبر السيرفر الموحد');
+
+        if (navigator.userAgent.indexOf('SHIBL_ANDROID') !== -1) {
+          window.location.href = 'shibl://quotex/open';
+          notify('تم طلب فتح نافذة Quotex داخل التطبيق — سجّل دخولك بنفسك');
+        } else {
+          notify('افتح هذه الميزة من تطبيق شبل على Android');
+        }
       };
-      window.openPlatformExternalTab = function () { var url = getServerManagedPlatformUrl(); if (!serverConnected || !url) { notify('اربط السيرفر الأساسي أولاً'); return; } window.open(url, '_blank', 'noopener,noreferrer'); };
+
+      window.openPlatformExternalTab = async function () {
+        await window.openPlatformInsideBotWindow();
+      };
+
       window.togglePlatformVisibility = function () {
         var ifr = byId('platformIframe'), col = byId('inBotPlatformCollapsed'), wel = byId('platformWelcomeBox'), box = byId('inBotPlatformBox'), btn = byId('toggleWinBtn');
         if (!ifr || !col || !box) return;
-        if (col.classList.contains('hidden')) { ifr.classList.add('hidden'); if (wel) wel.classList.add('hidden'); col.classList.remove('hidden'); if (!box.classList.contains('fixed')) box.style.height = '180px'; if (btn) btn.textContent = currentLang === 'ar' ? 'إظهار' : 'Show'; }
-        else { col.classList.add('hidden'); if (ifr.getAttribute('src')) ifr.classList.remove('hidden'); else if (wel) wel.classList.remove('hidden'); if (!box.classList.contains('fixed')) box.style.height = '500px'; if (btn) btn.textContent = I18N[currentLang].collapseBtn; }
+        if (col.classList.contains('hidden')) {
+          if (navigator.userAgent.indexOf('SHIBL_ANDROID') !== -1) window.location.href = 'shibl://quotex/close';
+          ifr.classList.add('hidden');
+          if (wel) wel.classList.add('hidden');
+          col.classList.remove('hidden');
+          if (!box.classList.contains('fixed')) box.style.height = '180px';
+          if (btn) btn.textContent = currentLang === 'ar' ? 'إظهار' : 'Show';
+        } else {
+          col.classList.add('hidden');
+          if (wel) wel.classList.remove('hidden');
+          if (!box.classList.contains('fixed')) box.style.height = '500px';
+          if (btn) btn.textContent = I18N[currentLang].collapseBtn;
+        }
       };
+
+
       window.togglePlatformFullscreen = function () {
         var box = byId('inBotPlatformBox'); if (!box) return;
         box.className = box.classList.contains('fixed') ? 'relative w-full h-[500px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden' : 'fixed inset-3 z-50 rounded-2xl border-2 border-silver-bright bg-obsidian-void flex flex-col items-center justify-center overflow-hidden shadow-2xl';
@@ -657,7 +704,7 @@
       async function enableScreenAndAudioKeepAlive() {
         var ctx = getAudioCtx();
         if (ctx && !keepAliveSource) { try { var o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = .0001; o.connect(g); g.connect(ctx.destination); o.start(); keepAliveSource = o; } catch (e) {} }
-        if ('mediaSession' in navigator) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'شبل التداول — نشط', artist: 'Shibl Trading' }); } catch (e) {} }
+        if ('mediaSession' in navigator) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'شـبـل الـتـداول — نشط', artist: 'Shibl Trading' }); } catch (e) {} }
         if ('wakeLock' in navigator && !wakeLockObj) { try { wakeLockObj = await navigator.wakeLock.request('screen'); } catch (e) {} }
       }
       function disableScreenAndAudioKeepAlive() {
@@ -690,7 +737,7 @@
         setText('activePairLabel', (accountSynced && plannedPair ? plannedPair : 'GLOBE IDLE') + ' • ' + mins + 'M');
         notify('تم تحديد فريم ' + mins + ' دقيقة');
       };
-      function updateClock() { setText('liveClock', new Date().toLocaleTimeString('en-GB', { hour12: false })); }
+      function updateClock() { setText('liveClock', 'وقت المنصة غير متاح'); }
       function getAudioCtx() { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; if (!audioCtx) audioCtx = new C(); if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {}); return audioCtx; }
 
       window.playEntryTone = function () {
@@ -746,7 +793,7 @@
         var row = document.createElement('div'); row.className = 'rounded-xl bg-obsidian-void/90 border border-obsidian-border px-4 py-3 flex items-center justify-between gap-2';
         var l = document.createElement('div'); l.className = 'flex flex-col gap-0.5';
         var tt = document.createElement('strong'); tt.className = 'font-mono text-xs text-gold-bright'; tt.textContent = (tr.pair || 'ASSET') + ' • ' + (tr.direction || 'TRADE') + ' [' + (tr.timeframe || activeTimeframeMins + 'M') + ']';
-        var sb = document.createElement('span'); sb.className = 'font-body text-[11px] text-lux-muted'; sb.textContent = (tr.note || 'Server') + ' • ' + (tr.time || new Date().toLocaleTimeString('en-GB'));
+        var sb = document.createElement('span'); sb.className = 'font-body text-[11px] text-lux-muted'; sb.textContent = (tr.note || 'Server') + ' • ' + (tr.time || 'وقت المنصة غير متاح');
         l.appendChild(tt); l.appendChild(sb);
         var r = document.createElement('span');
         if (tr.status === 'PENDING') { r.className = 'font-mono text-[11px] font-bold text-gold-bright'; r.textContent = 'SENT TO SERVER'; }
@@ -774,19 +821,101 @@
         updateSilverStrips(); checkFixedAutoStops();
       }
 
-      window.unlockOwnerVault = function () {
-        var pinIn = byId('ownerPinInput'); if (!pinIn || pinIn.value.trim() !== ownerPin) { notify('رمز الخصوصية غير صحيح'); return; }
-        if (byId('ownerLockView')) byId('ownerLockView').classList.add('hidden');
-        var uv = byId('ownerUnlockedView'); if (uv) { uv.classList.remove('hidden'); uv.classList.add('flex'); }
-        var ob = byId('ownerStateBadge'); if (ob) { ob.textContent = 'UNLOCKED'; ob.className = 'px-2.5 py-0.5 rounded-full bg-profit-green/15 border border-profit-green/50 font-mono text-[10px] text-profit-green'; }
-        pinIn.value = '';
-        if (byId('editStratName') && byId('mainStratName')) byId('editStratName').value = byId('mainStratName').textContent;
-        if (byId('editStratDesc') && byId('mainStratDesc')) byId('editStratDesc').value = byId('mainStratDesc').textContent;
-        notify('تم فتح إعدادات الخصوصية');
+      async function ownerApi(path, method, body) {
+        if (!serverApiBase) serverApiBase = window.location.origin;
+        var headers = { 'Content-Type': 'application/json', 'x-owner-session': ownerSession, 'x-owner-device': ownerDeviceKey() };
+        var res = await fetch(serverApiBase + path, { method: method || 'GET', headers: headers, body: body ? JSON.stringify(body) : undefined, credentials: 'include' });
+        var data = await res.json().catch(function(){ return {}; });
+        if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
+        return data;
+      }
+      function ownerDeviceKey() {
+        if (ownerDeviceKey.cache) return ownerDeviceKey.cache;
+        var key = '';
+        try { key = localStorage.getItem('shiblOwnerDeviceKey_v1') || ''; } catch (e) {}
+        if (!key) {
+          var bytes = new Uint8Array(32);
+          if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+          else for (var i=0;i<bytes.length;i++) bytes[i]=Math.floor(Math.random()*256);
+          key = Array.from(bytes).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
+          try { localStorage.setItem('shiblOwnerDeviceKey_v1', key); } catch (e) {}
+        }
+        ownerDeviceKey.cache = key;
+        return key;
+      }
+      async function ownerEntryDeviceCheck() {
+        var gate = byId('ownerEntryGate');
+        try {
+          var base = serverApiBase || window.location.origin;
+          var res = await fetch(base + '/api/owner/device-check', {headers:{'x-owner-device':ownerDeviceKey()}});
+          if (!res.ok) throw new Error('check failed');
+          var d = await res.json();
+          if (d.is_owner_device || d.claim_available) gate.classList.remove('hidden');
+        } catch (e) { /* تعذر الوصول للسيرفر: لا نحجب واجهة المشترك */ }
+        document.documentElement.classList.remove('owner-gate-pending');
+      }
+      window.submitOwnerEntry = async function () {
+        var pinEl=byId('ownerEntryPin'), err=byId('ownerEntryError'), btn=byId('ownerEntrySubmit');
+        var pin=pinEl?pinEl.value.trim():'';
+        if (!pin) { if(err){err.textContent='أدخل رمز المالك';err.classList.remove('hidden');} return; }
+        if(err) err.classList.add('hidden'); if(btn) btn.disabled=true;
+        try {
+          var base=serverApiBase || window.location.origin;
+          var res=await fetch(base+'/api/owner/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pin,device_key:ownerDeviceKey()})});
+          var data=await res.json().catch(function(){return {};});
+          if(!res.ok) throw new Error(data.detail || 'تعذر التحقق من رمز المالك');
+          ownerSession=data.owner_session; if(pinEl) pinEl.value='';
+          var gate=byId('ownerEntryGate'); if(gate) gate.classList.add('hidden');
+          var sec=byId('privateOwnerSection'); if(sec) sec.classList.remove('hidden');
+          if(byId('ownerLockView')) byId('ownerLockView').classList.add('hidden');
+          var uv=byId('ownerUnlockedView'); if(uv){uv.classList.remove('hidden');uv.classList.add('flex');}
+          var ob=byId('ownerStateBadge'); if(ob){ob.textContent='OWNER VERIFIED';ob.className='px-2.5 py-0.5 rounded-full bg-profit-green/15 border border-profit-green/50 font-mono text-[10px] text-profit-green';}
+          window.loadOwnerSubscriptions();
+        } catch(e) { if(err){err.textContent=String(e.message||e);err.classList.remove('hidden');} }
+        finally { if(btn) btn.disabled=false; }
       };
-      window.lockOwnerVault = function (silent) { var uv = byId('ownerUnlockedView'), lv = byId('ownerLockView'), ob = byId('ownerStateBadge'), p = byId('ownerPinInput'); if (uv) { uv.classList.add('hidden'); uv.classList.remove('flex'); } if (lv) lv.classList.remove('hidden'); if (ob) { ob.textContent = 'LOCKED'; ob.className = 'px-2.5 py-0.5 rounded-full bg-obsidian-void border border-obsidian-border font-mono text-[10px] text-lux-muted'; } if (p) p.value = ''; if (!silent) notify('تم قفل الخصوصية'); };
-      window.saveNewOwnerPin = function () { var npEl = byId('newOwnerPinInput'), np = npEl ? npEl.value.trim() : ''; if (np.length < 4) { notify('أدخل رمزاً لا يقل عن 4 خانات'); return; } ownerPin = np; try { localStorage.setItem('shiblTradingPin', ownerPin); } catch (e) {} if (npEl) npEl.value = ''; notify('تم تحديث رمز الخصوصية'); };
-      window.applyCustomStrategy = function () { var nm = (byId('editStratName') ? byId('editStratName').value.trim() : '') || 'استراتيجية شبل التداول', ds = (byId('editStratDesc') ? byId('editStratDesc').value.trim() : '') || 'استراتيجية التداول الرئيسية للبوت'; setText('mainStratName', nm); setText('mainStratDesc', ds); try { localStorage.setItem('shiblMainStrategy', JSON.stringify({ name: nm, desc: ds })); } catch (e) {} notify('تم حفظ الاستراتيجية'); };
+      window.unlockOwnerVault = async function () { notify('دخول المالك يتم من بطاقة بداية شبل'); };
+      window.lockOwnerVault = async function (silent) {
+        if (ownerSession) { try { await fetch((serverApiBase || window.location.origin) + '/api/owner/logout', {method:'POST', headers:{'x-owner-session':ownerSession,'x-owner-device':ownerDeviceKey()}}); } catch(e){} }
+        ownerSession = ''; var uv = byId('ownerUnlockedView'), lv = byId('ownerLockView'), ob = byId('ownerStateBadge'), p = byId('ownerPinInput'), sec=byId('privateOwnerSection');
+        if (uv) { uv.classList.add('hidden'); uv.classList.remove('flex'); } if (lv) lv.classList.remove('hidden');
+        if (ob) { ob.textContent = 'LOCKED'; ob.className = 'px-2.5 py-0.5 rounded-full bg-obsidian-void border border-obsidian-border font-mono text-[10px] text-lux-muted'; }
+        if (p) p.value = ''; if (sec) sec.classList.add('hidden'); if (!silent) notify('تم قفل واجهة المالك');
+      };
+      window.saveNewOwnerPin = async function () {
+        var oldEl=byId('ownerPinInput'), npEl=byId('newOwnerPinInput'), np=npEl?npEl.value.trim():'';
+        var current = window.prompt('أدخل رمز المالك الحالي لتأكيد التغيير') || '';
+        if (!current) return;
+        if (np.length < 12) { notify('الرمز الجديد يجب أن يكون 12 حرفاً على الأقل'); return; }
+        try { await ownerApi('/api/owner/pin','POST',{current_pin:current,new_pin:np}); if(npEl)npEl.value=''; notify('تم تغيير رمز المالك؛ أعد تسجيل الدخول بالرمز الجديد'); window.lockOwnerVault(true); }
+        catch(e){ notify(String(e.message||e)); }
+      };
+      window.createOwnerKey = async function () {
+        var sel=byId('ownerKeyDuration'), hours=Number(sel?sel.value:720);
+        try { var d=await ownerApi('/api/owner/activation-keys','POST',{duration_hours:hours});
+          var out=byId('ownerNewKeyOutput'); if(out) out.textContent=d.activation_key+'  •  '+(hours===0?'مفتوح — دون انتهاء':hours+' ساعة');
+          notify('تم إنشاء مفتاح اشتراك لمرة واحدة'); window.loadOwnerSubscriptions();
+        } catch(e){ notify(String(e.message||e)); }
+      };
+      window.shiblServerClock = window.shiblServerClock || {base:0,perf:0};
+      window.shiblServerNow = function () { return window.shiblServerClock.base + Math.max(0,(performance.now()-window.shiblServerClock.perf)/1000); };
+      window.shiblRemaining = function (expiry) { var sec=Math.max(0,Number(expiry)-Math.floor(window.shiblServerNow())); if(!sec)return 'منتهي'; var d=Math.floor(sec/86400); sec%=86400; var h=Math.floor(sec/3600); sec%=3600; var m=Math.floor(sec/60); var s=sec%60; return (d?d+' يوم ':'')+(h+' ساعة '+m+' دقيقة '+s+' ثانية'); };
+      if(!window.shiblCountdownTimer){window.shiblCountdownTimer=setInterval(function(){document.querySelectorAll('[data-expiry]').forEach(function(el){var v=Number(el.dataset.expiry);var base=el.textContent.split(' • المتبقي:')[0];el.textContent=base+' • المتبقي: '+window.shiblRemaining(v);});},1000);}
+      window.loadOwnerSubscriptions = async function () {
+        try { var d=await ownerApi('/api/owner/users','GET'); window.shiblServerClock={base:Number(d.server_time||0),perf:performance.now()}; var host=byId('ownerAccountsList'); if(!host)return; host.innerHTML='';
+          var users=d.users||[]; setText('ownerAccountsCount',users.length);
+          if(!users.length){host.textContent='لا توجد حسابات مشتركة بعد';return;}
+          users.forEach(function(u){var row=document.createElement('div');row.className='p-2 rounded-lg bg-obsidian-card border border-obsidian-border flex flex-col gap-2';
+            var exp=u.expires_at?new Date(u.expires_at*1000).toISOString().replace('T',' ').slice(0,16)+' UTC':'مفتوح — دون انتهاء';
+            var label=document.createElement('div');label.textContent=u.username+' • '+(u.active?'نشط':'موقوف')+' • الانتهاء: '+exp+' • المتبقي: '+(u.expires_at?window.shiblRemaining(u.expires_at):'مفتوح')+(u.revoked?' • ملغي':'');row.appendChild(label);
+            if(u.expires_at){label.dataset.expiry=String(u.expires_at);}
+            var actions=document.createElement('div');actions.className='flex gap-2 flex-wrap';
+            var revoke=document.createElement('button');revoke.className='glass-btn h-8 px-2 rounded text-[10px]';revoke.textContent=u.revoked?'إلغاء الإلغاء':'إلغاء الاشتراك';revoke.onclick=async function(){try{await ownerApi('/api/owner/users/'+u.id+'/revoke?revoked='+(u.revoked?'false':'true'),'POST');window.loadOwnerSubscriptions();}catch(e){notify(String(e.message||e));}};
+            var renew=document.createElement('button');renew.className='glass-btn h-8 px-2 rounded text-[10px]';renew.textContent='تجديد شهر';renew.onclick=async function(){try{await ownerApi('/api/owner/users/'+u.id+'/renew?duration_days=30','POST');window.loadOwnerSubscriptions();}catch(e){notify(String(e.message||e));}};
+            actions.appendChild(revoke);actions.appendChild(renew);row.appendChild(actions);host.appendChild(row);});
+        } catch(e){ notify('تعذر تحميل حسابات الاشتراك: '+String(e.message||e)); }
+      };
+      window.applyCustomStrategy = function () { var nm = (byId('editStratName') ? byId('editStratName').value.trim() : '') || 'استراتيجية شـبـل الـتـداول', ds = (byId('editStratDesc') ? byId('editStratDesc').value.trim() : '') || 'استراتيجية التداول الرئيسية للبوت'; setText('mainStratName', nm); setText('mainStratDesc', ds); try { localStorage.setItem('shiblMainStrategy', JSON.stringify({ name: nm, desc: ds })); } catch (e) {} notify('تم حفظ الاستراتيجية'); };
       window.toggleStrategy = function (btn) { if (!btn) return; var a = btn.getAttribute('aria-checked') !== 'true'; btn.setAttribute('aria-checked', a ? 'true' : 'false'); btn.classList.toggle('on', a); btn.classList.toggle('justify-end', a); btn.classList.toggle('justify-start', !a); var k = btn.querySelector('span'); if (k) { k.classList.toggle('bg-profit-green', a); k.classList.toggle('bg-lux-muted', !a); } };
 
       window.saveSettings = async function () {
@@ -951,8 +1080,8 @@
       };
 
       loadSavedOwnerConfig();
+      ownerEntryDeviceCheck();
       updateClock();
-      setInterval(updateClock, 1000);
       updateCapitalLabelMode();
       updateSilverStrips();
       syncAllStatusViews();
@@ -961,4 +1090,3 @@
   </script>
 </body>
 </html>
-    setImgSafe(byId('candleLionImg'), LION_FACE_URL);

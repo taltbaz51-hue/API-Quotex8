@@ -1,0 +1,10 @@
+SHIBL API-Quotex8 update 0.3.6 verification
+
+- Subscription key creation uses duration only; no subscription price or currency fields are exposed in the owner UI or API response.
+- Supported key durations: 1, 3, 6, 12, 24, 168, 720, 2160, 8760 hours, or 0 for open-ended.
+- Owner subscriber list shows the expiry timestamp and a live remaining-time countdown. Countdown is based on server_time returned by the API and monotonic elapsed time, not the phone wall clock.
+- Subscription expiry and revocation are enforced server-side.
+- UI brand: 𓃦 شـبـل الـتـداول 𓃦.
+- Quotex login remains manual inside the platform browser; no credentials are collected by SHIBL.
+- Automated tests: run python -m pytest -q before deployment.
+- This package does not provide a verified Quotex data/order bridge or a built Android APK.

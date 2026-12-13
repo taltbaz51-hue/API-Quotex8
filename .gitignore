@@ -1,7 +1,12 @@
 .env
 .env.*
-session.json
+!.env.example
 __pycache__/
 *.pyc
 *.pyo
 *.pyn
+.pytest_cache/
+*.sqlite3
+data/
+.venv/
+backups/
