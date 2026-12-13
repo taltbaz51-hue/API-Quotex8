@@ -8,17 +8,14 @@ python -m venv .venv 2>/dev/null || true
 .venv/bin/python -m py_compile main.py app.py user_store.py waker_engine.py quotex_client.py
 .venv/bin/python -m pytest -q
 if [ ! -f .env ]; then
-  cat > .env <<'EOF'
-SHIBL_DATA_DIR=./data
-SHIBL_ALLOW_REGISTRATION=true
-SHIBL_REQUIRE_ACTIVATION=true
-SHIBL_OWNER_PIN=SHIBL-OWN-7K9P-4M2X
-SHIBL_BRIDGE_KEY=CHANGE_ME_TO_A_LONG_RANDOM_SECRET
-SHIBL_ADMIN_KEY=CHANGE_ME_TO_ANOTHER_LONG_RANDOM_SECRET
-EOF
+  read -r -s -p "أدخل رمز المالك (16 حرفاً على الأقل؛ لن يظهر على الشاشة): " OWNER_PIN
+  printf '\n'
+  if [ "${#OWNER_PIN}" -lt 16 ]; then echo "رمز المالك قصير؛ يلزم 16 حرفاً على الأقل." >&2; exit 1; fi
   BRIDGE="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(48))')"
   ADMIN="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(48))')"
-  sed -i "s/CHANGE_ME_TO_A_LONG_RANDOM_SECRET/$BRIDGE/; s/CHANGE_ME_TO_ANOTHER_LONG_RANDOM_SECRET/$ADMIN/" .env
+  umask 077
+  printf 'SHIBL_DATA_DIR=./data\nSHIBL_ALLOW_REGISTRATION=true\nSHIBL_REQUIRE_ACTIVATION=true\nSHIBL_OWNER_PIN=%s\nSHIBL_BRIDGE_KEY=%s\nSHIBL_ADMIN_KEY=%s\n' "$OWNER_PIN" "$BRIDGE" "$ADMIN" > .env
+  unset OWNER_PIN BRIDGE ADMIN
 fi
 chmod 600 .env
 printf '\nنجح فحص الملفات والاختبارات. التشغيل الآن بوضع التحليل فقط.\n'

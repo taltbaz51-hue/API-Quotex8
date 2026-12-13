@@ -134,6 +134,52 @@ def device_session(device_key: str):
         db.close()
 
 
+def activate_with_key(device_key: str, activation_key: str):
+    """Claim a one-time subscription key for this device and return a device token."""
+    if not isinstance(device_key, str) or len(device_key) < 32 or len(device_key) > 256:
+        raise ValueError("معرّف الجهاز غير صالح")
+    if not isinstance(activation_key, str) or len(activation_key.strip()) < 12:
+        raise ValueError("أدخل رمز الاشتراك")
+    device_hash = hashlib.sha256(device_key.encode()).hexdigest()
+    kh = _key_hash(activation_key)
+    now = int(time.time())
+    db = _db()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        key = db.execute("SELECT * FROM activation_keys WHERE key_hash=?", (kh,)).fetchone()
+        if not key or key["revoked"] or (key["expires_at"] is not None and key["expires_at"] <= now):
+            raise ValueError("رمز الاشتراك غير صالح أو منتهي")
+        bound = db.execute("SELECT user_id FROM device_sessions WHERE device_hash=?", (device_hash,)).fetchone()
+        if key["claimed_by"] is not None:
+            if not bound or int(bound["user_id"]) != int(key["claimed_by"]):
+                raise ValueError("رمز الاشتراك مستخدم مسبقاً على جهاز آخر")
+            user = db.execute("SELECT id,username,role,active FROM users WHERE id=?", (key["claimed_by"],)).fetchone()
+            if not user or not user["active"]:
+                raise ValueError("حساب الاشتراك موقوف")
+            db.execute("UPDATE device_sessions SET last_seen=? WHERE device_hash=?", (now, device_hash))
+            db.commit()
+            return {"token": device_key, "user": {"id": user["id"], "username": user["username"], "role": user["role"]}, "expires_at": key["expires_at"], "resumed": True}
+        if bound:
+            raise ValueError("هذا الجهاز مرتبط بحساب آخر؛ لا يمكن ربط مفتاح جديد به")
+        salt = secrets.token_bytes(16)
+        username = "subscriber_" + device_hash[:20]
+        cur = db.execute("INSERT INTO users(username,password_hash,salt,role,active,created_at) VALUES(?,?,?,?,1,?)",
+                         (username, _password(secrets.token_urlsafe(48), salt), salt.hex(), "user", now))
+        uid = cur.lastrowid
+        changed = db.execute("UPDATE activation_keys SET claimed_by=?,claimed_at=? WHERE key_hash=? AND claimed_by IS NULL AND revoked=0",
+                             (uid, now, kh))
+        if changed.rowcount != 1:
+            raise ValueError("تعذر حجز رمز الاشتراك؛ حاول مرة أخرى")
+        db.execute("INSERT INTO device_sessions(device_hash,user_id,created_at,last_seen) VALUES(?,?,?,?)",
+                   (device_hash, uid, now, now))
+        db.commit()
+        return {"token": device_key, "user": {"id": uid, "username": username, "role": "user"}, "expires_at": key["expires_at"], "resumed": False}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
 def resolve_token(token: str):
     if not token: return None
     db = _db()
@@ -144,8 +190,8 @@ def resolve_token(token: str):
                          (token_hash, now, now)).fetchone()
         if row:
             return dict(row)
-        row = db.execute("SELECT u.id,u.username,u.role FROM device_sessions d JOIN users u ON u.id=d.user_id WHERE d.device_hash=? AND u.active=1",
-                         (token_hash,)).fetchone()
+        row = db.execute("SELECT u.id,u.username,u.role FROM device_sessions d JOIN users u ON u.id=d.user_id WHERE d.device_hash=? AND u.active=1 AND NOT EXISTS (SELECT 1 FROM activation_keys k WHERE k.claimed_by=u.id AND (k.revoked=1 OR (k.expires_at IS NOT NULL AND k.expires_at<=?)))",
+                         (token_hash, now)).fetchone()
         if row:
             db.execute("UPDATE device_sessions SET last_seen=? WHERE device_hash=?", (now, token_hash)); db.commit()
         return dict(row) if row else None

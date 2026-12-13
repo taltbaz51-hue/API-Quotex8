@@ -99,6 +99,10 @@ class AuthRequest(BaseModel):
     password: str
     activation_key: str = ""
 
+class AccessActivateRequest(BaseModel):
+    key: str
+    device_key: str
+
 class OwnerLoginRequest(BaseModel):
     pin: str
     device_key: str
@@ -145,11 +149,14 @@ def _owner_pin_hash(pin: str, salt: bytes) -> str:
 
 def _owner_pin_record():
     stored = user_store.get_owner_config("pin_record")
+    configured = os.getenv("SHIBL_OWNER_PIN", "").strip()
+    # The owner PIN is supplied only through the server environment; never ship it in source.
     if stored:
         return stored
-    initial = os.getenv("SHIBL_OWNER_PIN", "SHIBL-OWN-7K9P-4M2X")
+    if len(configured) < 16:
+        raise HTTPException(503, "اضبط SHIBL_OWNER_PIN بطول 16 حرفاً على الأقل في إعدادات السيرفر")
     salt = os.urandom(16)
-    record = salt.hex() + ":" + _owner_pin_hash(initial, salt)
+    record = salt.hex() + ":" + _owner_pin_hash(configured, salt)
     user_store.set_owner_config("pin_record", record)
     return record
 
@@ -195,6 +202,49 @@ def require_admin(x_admin_key: str = Header(default=""), x_owner_session: str = 
         except HTTPException:
             pass
     raise HTTPException(403, "صلاحية المالك غير متاحة من هذا الجهاز")
+
+@app.post("/api/access/activate")
+async def access_activate(data: AccessActivateRequest):
+    """One entry gate: the owner PIN unlocks the bound owner device; a subscriber key is single-use."""
+    device_digest = _owner_device_digest(data.device_key)
+    try:
+        salt_hex, expected = _owner_pin_record().split(":", 1)
+        supplied = _owner_pin_hash(data.key.strip(), bytes.fromhex(salt_hex))
+        is_owner_key = hmac.compare_digest(supplied, expected)
+    except HTTPException:
+        raise
+    except Exception:
+        is_owner_key = False
+    if is_owner_key:
+        bound_device = _owner_device_record()
+        if bound_device and not hmac.compare_digest(device_digest, bound_device):
+            raise HTTPException(403, "رمز المالك مخصص لجهاز المالك المعتمد فقط")
+        if not bound_device:
+            user_store.set_owner_config("owner_device_hash", device_digest)
+        now = int(time.time())
+        token = __import__("secrets").token_urlsafe(48)
+        _OWNER_SESSIONS[token] = {"expires": now + 3600, "device_hash": device_digest}
+        return {"ok": True, "role": "owner", "owner_session": token, "expires_in": 3600}
+    try:
+        result = user_store.activate_with_key(data.device_key, data.key)
+        return {"ok": True, "role": "user", **result}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+@app.post("/api/access/resume")
+async def access_resume(data: DeviceSessionRequest):
+    try:
+        token_hash = __import__("hashlib").sha256(data.device_key.encode("utf-8")).hexdigest()
+        user = user_store.resolve_token(data.device_key)
+        if not user:
+            raise HTTPException(401, "لا يوجد اشتراك صالح على هذا الجهاز")
+        if user.get("role") != "user":
+            raise HTTPException(403, "هذا الجهاز ليس جهاز مشترك")
+        return {"ok": True, "role": "user", "token": data.device_key, "user": user}
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(400, "تعذر استعادة الاشتراك")
 
 @app.post("/api/owner/login")
 async def owner_login(data: OwnerLoginRequest):
@@ -530,6 +580,13 @@ async def root():
         raise HTTPException(404, "SHIBL web interface is missing")
     return FileResponse(page, media_type="text/html; charset=utf-8")
 
+
+@app.get("/shibl-lion-emblem.png")
+async def shibl_lion_emblem():
+    image_path = Path(__file__).with_name("shibl-lion-emblem.png")
+    if not image_path.is_file():
+        raise HTTPException(404, "SHIBL lion image is missing")
+    return FileResponse(image_path, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 @app.get("/health")
 async def health():

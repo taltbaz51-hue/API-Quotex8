@@ -82,3 +82,45 @@ def test_bridge_key_does_not_make_market_data_trusted(monkeypatch):
         assert status['market_data_received'] is True
         assert status['market_data_ready'] is False
         assert status['account_connected'] is False
+
+
+def test_shibl_lion_image_is_served():
+    from fastapi.testclient import TestClient
+    import main
+    with TestClient(main.app) as client:
+        response = client.get('/shibl-lion-emblem.png')
+        assert response.status_code == 200
+        assert response.headers['content-type'].startswith('image/png')
+        assert response.content[:8] == b'\x89PNG\r\n\x1a\n'
+
+
+def test_waker_best_live_is_subscriber_authenticated_and_read_only(monkeypatch, tmp_path):
+    monkeypatch.setattr(user_store, 'DATA_DIR', tmp_path)
+    monkeypatch.setattr(user_store, 'DB_PATH', tmp_path / 'waker-auth.sqlite3')
+    monkeypatch.setenv('SHIBL_ALLOW_REGISTRATION', 'true')
+    main._bridge_market_cache.clear()
+    with TestClient(main.app) as client:
+        denied = client.get('/api/waker/best-live?market=STANDARD&frame=60')
+        assert denied.status_code == 401
+        account = client.post('/api/auth/register', json={
+            'username': 'waker_user', 'password': 'StrongPassWaker123!'
+        })
+        assert account.status_code == 200
+        headers = {'Authorization': 'Bearer ' + account.json()['token']}
+        result = client.get('/api/waker/best-live?market=STANDARD&frame=60', headers=headers)
+        assert result.status_code == 200
+        payload = result.json()
+        assert payload['ok'] is True
+        assert payload['signal'] is None
+        assert payload['read_only'] is True
+        assert payload['execution_enabled'] is False
+        assert payload['verification_required'] is False
+
+
+def test_web_ui_wires_subscriber_session_and_read_only_waker():
+    with TestClient(main.app) as client:
+        page = client.get('/').text
+        assert "Authorization': 'Bearer ' + token" in page
+        assert "'/api/waker/best-live?market='" in page
+        assert 'تحليل Waker نشط — قراءة فقط' in page
+        assert 'لا يوجد موصل Quotex موثّق' in page
