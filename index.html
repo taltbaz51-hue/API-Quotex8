@@ -1103,7 +1103,7 @@
         serverApiBase = apiUrl.origin + apiUrl.pathname.replace(/\/$/, '');
         try {
           var headers = { 'Accept': 'application/json' }; if (key) headers['x-admin-key'] = key;
-          var res = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'include' });
+          var res = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'same-origin' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           var data = await res.json();
           if (!data || data.ok !== true || data.connected !== true) { serverConnected = false; accountSynced = false; syncAllStatusViews(); if (!silent) notify('السيرفر متاح لكن الاتصال بالمنصة غير مؤكد بعد'); return; }
