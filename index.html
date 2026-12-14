@@ -1017,11 +1017,48 @@
         notify('تم حفظ الإعدادات الثابتة');
       };
 
+      window.triggerExecuteOrderButton = function () {
+        if (!serverConnected) {
+          notify('اتصل بسيرفر شبل أولاً.');
+          return;
+        }
+        if (!accountSynced) {
+          notify('الحساب لم تتم مزامنته بعد؛ لا يوجد رصيد موثّق.');
+          return;
+        }
+        notify('بيانات الحساب وصلت، لكن جسر تنفيذ Quotex غير موصول بعد. لم يتم إرسال أي صفقة.');
+      };
+
       window.setAccountMode = function (mode) {
-        accountMode = normalizeMode(mode);
-        if (byId('btnDemoAccount')) { byId('btnDemoAccount').classList.toggle('glass-btn-active', accountMode === 'DEMO'); byId('btnDemoAccount').classList.toggle('text-lux-muted', accountMode !== 'DEMO'); }
-        if (byId('btnLiveAccount')) { byId('btnLiveAccount').classList.toggle('glass-btn-active', accountMode === 'LIVE'); byId('btnLiveAccount').classList.toggle('text-lux-muted', accountMode !== 'LIVE'); }
-        lastVerifiedBalance = null; updateCapitalLabelMode(); syncAllStatusViews();
+        var nextMode = normalizeMode(mode);
+
+        if (nextMode === 'LIVE' && accountMode !== 'LIVE') {
+          var accepted = window.confirm(
+            'تنبيه — الحساب الحقيقي LIVE\n\n' +
+            'أؤكد أنني اخترت الحساب الحقيقي بإرادتي، وأتحمل مسؤولية قرارات التداول ومخاطر خسارة رأس المال.\n\n' +
+            'هل توافق على المتابعة؟'
+          );
+          if (!accepted) {
+            notify('تم إلغاء اختيار الحساب الحقيقي.');
+            return;
+          }
+        }
+
+        accountMode = nextMode;
+        if (byId('btnDemoAccount')) {
+          byId('btnDemoAccount').classList.toggle('glass-btn-active', accountMode === 'DEMO');
+          byId('btnDemoAccount').classList.toggle('text-lux-muted', accountMode !== 'DEMO');
+        }
+        if (byId('btnLiveAccount')) {
+          byId('btnLiveAccount').classList.toggle('glass-btn-active', accountMode === 'LIVE');
+          byId('btnLiveAccount').classList.toggle('text-lux-muted', accountMode !== 'LIVE');
+        }
+
+        lastVerifiedBalance = null;
+        accountSynced = false;
+        updateCapitalLabelMode();
+        syncAllStatusViews();
+
         if (serverConnected) window.connectServer(true);
       };
       window.goTo = function (sectionId, btn) { document.querySelectorAll('#mainNavDock button').forEach(function (b) { b.classList.remove('glass-btn-active'); b.classList.add('text-lux-muted'); }); if (btn) { btn.classList.add('glass-btn-active'); btn.classList.remove('text-lux-muted'); } var t = byId(sectionId); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
