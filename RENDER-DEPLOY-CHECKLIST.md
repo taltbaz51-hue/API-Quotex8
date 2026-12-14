@@ -24,3 +24,8 @@
 - This deployment does not provision a remote Chromium service.
 - Quotex account balance synchronization, verified candles, asset switching, and real order execution are not verified by this build. Do not advertise them as working.
 - Android APK build must be completed and tested separately through GitHub Actions or Android SDK/Gradle.
+
+## Quotex limitations
+- The embedded Android Quotex window is a user-operated browser view with a local capture/diagnostic feature. This release does not parse captured messages into trusted prices or balances and does not forward them as a verified market feed.
+- Do not add Quotex email/password secrets to Render for this release.
+- Account synchronization and order execution are not verified; trading remains locked/read-only.

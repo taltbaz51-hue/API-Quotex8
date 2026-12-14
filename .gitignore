@@ -10,3 +10,28 @@ __pycache__/
 data/
 .venv/
 backups/
+
+# Local secrets and runtime data
+.env
+.env.*
+!.env.example
+data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Python and test artifacts
+__pycache__/
+.pytest_cache/
+.venv/
+*.py[cod]
+
+# Android / Gradle build artifacts and local SDK config
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore

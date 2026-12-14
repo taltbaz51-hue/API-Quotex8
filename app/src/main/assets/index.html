@@ -256,14 +256,14 @@
         <div class="bg-obsidian-card/95 px-3 py-2.5 border-b border-silver-pure/30 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <button type="button" onclick="openPlatformInsideBotWindow()" class="glass-btn btn-emerald-pro h-9 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-lg"><span class="material-symbols-outlined text-base">refresh</span><span class="font-label text-xs font-bold" data-i18n="reloadLoginBtn">فتح / تحديث المنصة</span></button>
-            <button type="button" onclick="openPlatformExternalTab()" class="glass-btn glass-btn-gold h-9 px-3 rounded-lg text-[11px] font-bold inline-flex items-center gap-1"><span class="material-symbols-outlined text-sm">open_in_new</span><span data-i18n="extTabBtn">تبويب مستقل</span></button>
+            <button type="button" onclick="if(window.ShiblHost){ShiblHost.copyCapture();}" class="glass-btn h-9 px-3 rounded-lg text-[11px] font-bold text-lux-muted inline-flex items-center gap-1"><span class="material-symbols-outlined text-sm">content_copy</span><span>سجل</span></button>
           </div>
           <div class="flex items-center gap-2">
             <button type="button" onclick="togglePlatformFullscreen()" class="glass-btn h-9 px-3 rounded-lg text-xs text-silver-bright font-bold" data-i18n="fullscreenBtn">تكبير</button>
             <button type="button" id="toggleWinBtn" onclick="togglePlatformVisibility()" class="glass-btn h-9 px-3 rounded-lg text-xs text-lux-muted" data-i18n="collapseBtn">طيّ</button>
           </div>
         </div>
-        <div id="inBotPlatformBox" class="relative w-full h-[500px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden">
+        <div id="inBotPlatformBox" class="relative w-full h-[300px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden">
           <div class="candle-cipher-beam"></div>
           <iframe id="platformIframe" title="منصة التداول — إدارة السيرفر الموحد" class="hidden relative z-10 w-full h-full border-0 bg-obsidian-void" allow="clipboard-read; clipboard-write; fullscreen; payment" referrerpolicy="no-referrer"></iframe>
           <div id="platformWelcomeBox" class="relative z-10 flex flex-col items-center text-center gap-3 p-6 max-w-sm">
@@ -661,23 +661,35 @@
       }
 
       function getServerManagedPlatformUrl() { if (serverApiBase && ownerSession) return serverApiBase + '/browser/'; return ''; }
+      var platRectTimer = null, platRaf = 0;
+      function platReportRect() {
+        var host = window.ShiblHost; if (!host) return;
+        var box = byId('inBotPlatformBox'); if (!box) return;
+        var r = box.getBoundingClientRect();
+        var vh = window.innerHeight - 76; // keep clear of the bottom navigation dock
+        var visible = r.width > 0 && r.height > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= vh + 2 && r.right <= window.innerWidth + 2;
+        try { host.place(r.left, r.top, r.width, r.height, visible); } catch (e) {}
+      }
+      function platScheduleReport() { if (platRaf) return; platRaf = requestAnimationFrame(function () { platRaf = 0; platReportRect(); }); }
+      function platStartTracking() {
+        window.addEventListener('scroll', platScheduleReport, { passive: true, capture: true });
+        window.addEventListener('resize', platScheduleReport);
+        if (!platRectTimer) platRectTimer = setInterval(platReportRect, 400);
+        platReportRect();
+      }
       window.openPlatformInsideBotWindow = async function () {
-        var ifr = byId('platformIframe');
-        var col = byId('inBotPlatformCollapsed');
-        var wel = byId('platformWelcomeBox');
-
-        if (ifr) {
-          ifr.classList.add('hidden');
-          ifr.removeAttribute('src');
-        }
+        var ifr = byId('platformIframe'), col = byId('inBotPlatformCollapsed'), wel = byId('platformWelcomeBox'), box = byId('inBotPlatformBox');
+        if (ifr) { ifr.classList.add('hidden'); ifr.removeAttribute('src'); }
         if (col) col.classList.add('hidden');
-        if (wel) wel.classList.add('hidden');
-
-        if (navigator.userAgent.indexOf('SHIBL_ANDROID') !== -1) {
-          window.location.href = 'shibl://quotex/open';
-          notify('فُتحت نافذة Quotex الصغيرة أسفل الشاشة — سجّل دخولك بنفسك داخلها');
+        if (window.ShiblHost) {
+          // The platform appears only inside this box (native window placed on top of it).
+          if (wel) wel.classList.add('hidden');
+          var sec = byId('tradingPlatformSection'); if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'center' });
+          try { window.ShiblHost.show(); } catch (e) {}
+          platStartTracking();
         } else {
-          notify('نافذة المنصة الصغيرة تعمل داخل تطبيق شبل على Android فقط');
+          if (wel) wel.classList.remove('hidden');
+          notify('نافذة المنصة تعمل داخل تطبيق شبل على Android فقط');
         }
       };
 
@@ -686,27 +698,25 @@
       };
 
       window.togglePlatformVisibility = function () {
-        var ifr = byId('platformIframe'), col = byId('inBotPlatformCollapsed'), wel = byId('platformWelcomeBox'), box = byId('inBotPlatformBox'), btn = byId('toggleWinBtn');
-        if (!ifr || !col || !box) return;
+        var col = byId('inBotPlatformCollapsed'), box = byId('inBotPlatformBox'), btn = byId('toggleWinBtn');
+        if (!col || !box) return;
         if (col.classList.contains('hidden')) {
-          if (navigator.userAgent.indexOf('SHIBL_ANDROID') !== -1) window.location.href = 'shibl://quotex/close';
-          ifr.classList.add('hidden');
-          if (wel) wel.classList.add('hidden');
+          if (window.ShiblHost) { try { window.ShiblHost.hide(); } catch (e) {} }
           col.classList.remove('hidden');
-          if (!box.classList.contains('fixed')) box.style.height = '180px';
+          if (!box.classList.contains('fixed')) box.style.height = '120px';
           if (btn) btn.textContent = currentLang === 'ar' ? 'إظهار' : 'Show';
         } else {
           col.classList.add('hidden');
-          if (wel) wel.classList.remove('hidden');
-          if (!box.classList.contains('fixed')) box.style.height = '500px';
+          if (!box.classList.contains('fixed')) box.style.height = '300px';
           if (btn) btn.textContent = I18N[currentLang].collapseBtn;
+          window.openPlatformInsideBotWindow();
         }
       };
 
 
       window.togglePlatformFullscreen = function () {
         var box = byId('inBotPlatformBox'); if (!box) return;
-        box.className = box.classList.contains('fixed') ? 'relative w-full h-[500px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden' : 'fixed inset-3 z-50 rounded-2xl border-2 border-silver-bright bg-obsidian-void flex flex-col items-center justify-center overflow-hidden shadow-2xl';
+        box.className = box.classList.contains('fixed') ? 'relative w-full h-[300px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden' : 'fixed inset-3 z-50 rounded-2xl border-2 border-silver-bright bg-obsidian-void flex flex-col items-center justify-center overflow-hidden shadow-2xl';
         box.style.height = '';
       };
 
@@ -1017,7 +1027,26 @@
         notify('تم حفظ الإعدادات الثابتة');
       };
 
+      window.__liveConfirmed = false;
+      function askLiveConfirm(onYes) {
+        var o = document.createElement('div');
+        o.style.cssText = 'position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:20px';
+        var c = document.createElement('div');
+        c.style.cssText = 'max-width:340px;background:#111;border:1px solid #b8860b;border-radius:16px;padding:18px;color:#eee;text-align:center;font-family:inherit';
+        var t = document.createElement('p'); t.style.cssText = 'font-weight:700;margin-bottom:8px;color:#e8c14a'; t.textContent = 'تأكيد حساب LIVE';
+        var m = document.createElement('p'); m.style.cssText = 'font-size:13px;line-height:1.7;margin-bottom:14px'; m.textContent = 'الحساب اللايف يستخدم أموالاً حقيقية وقد تخسرها كلها. أؤكد أنني أتحمل المسؤولية كاملة عن أي صفقة أو خسارة.';
+        var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px';
+        function mk(label, bg, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'flex:1;padding:10px;border-radius:10px;border:0;font-weight:700;color:#fff;background:' + bg; b.onclick = function () { document.body.removeChild(o); fn(); }; return b; }
+        row.appendChild(mk('إلغاء', '#444', function () {}));
+        row.appendChild(mk('أتحمل المسؤولية', '#a62b2b', onYes));
+        c.appendChild(t); c.appendChild(m); c.appendChild(row); o.appendChild(c); document.body.appendChild(o);
+      }
       window.setAccountMode = function (mode) {
+        if (normalizeMode(mode) === 'LIVE' && !window.__liveConfirmed) {
+          askLiveConfirm(function () { window.__liveConfirmed = true; window.setAccountMode('LIVE'); });
+          return;
+        }
+        if (normalizeMode(mode) !== 'LIVE') window.__liveConfirmed = false;
         accountMode = normalizeMode(mode);
         if (byId('btnDemoAccount')) { byId('btnDemoAccount').classList.toggle('glass-btn-active', accountMode === 'DEMO'); byId('btnDemoAccount').classList.toggle('text-lux-muted', accountMode !== 'DEMO'); }
         if (byId('btnLiveAccount')) { byId('btnLiveAccount').classList.toggle('glass-btn-active', accountMode === 'LIVE'); byId('btnLiveAccount').classList.toggle('text-lux-muted', accountMode !== 'LIVE'); }
@@ -1110,7 +1139,7 @@
           // Owner device: ask the server to log in to Quotex through the unofficial bridge.
           if (data.bridge_mode === 'pyquotex' && data.bridge_connected !== true && ownerSession) {
             try {
-              var cr = await fetch(serverApiBase + '/api/connect', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-session': ownerSession, 'x-owner-device': ownerDeviceKey() }, body: JSON.stringify({ account_type: accountMode === 'LIVE' ? 'REAL' : 'PRACTICE', confirm_real: false }) });
+              var cr = await fetch(serverApiBase + '/api/connect', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-session': ownerSession, 'x-owner-device': ownerDeviceKey() }, body: JSON.stringify({ account_type: accountMode === 'LIVE' ? 'REAL' : 'PRACTICE', confirm_real: window.__liveConfirmed === true }) });
               var cj = await cr.json().catch(function () { return {}; });
               if (cj && cj.message && !silent) notify(cj.message);
               var res2 = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'omit' });
