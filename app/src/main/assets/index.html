@@ -559,9 +559,17 @@
             var cfg = JSON.parse(rawCfg);
             if (cfg && cfg.apiUrl) { if (byId('serverApiUrl')) byId('serverApiUrl').value = cfg.apiUrl; var au = parseValidUrl(cfg.apiUrl, ['https:', 'http:']); if (au) serverApiBase = au.origin + au.pathname.replace(/\/$/, ''); }
 
-            if (cfg && byId('autoConnectSaved')) byId('autoConnectSaved').checked = !!cfg.autoConnect;
+            if (cfg && byId('autoConnectSaved')) byId('autoConnectSaved').checked = (cfg.autoConnect !== false);
             updateSavedLinksBadge(!!(cfg && cfg.apiUrl));
-            if (cfg && cfg.autoConnect && serverApiBase) setTimeout(function () { window.connectServer(true); }, 500);
+          } else {
+            // First Android launch: use the official Render URL and enable automatic reconnect.
+            serverApiBase = getShiblApiBase();
+            if (byId('serverApiUrl')) byId('serverApiUrl').value = serverApiBase;
+            if (byId('autoConnectSaved')) byId('autoConnectSaved').checked = true;
+            updateSavedLinksBadge(true);
+          }
+          if (serverApiBase && (!byId('autoConnectSaved') || byId('autoConnectSaved').checked)) {
+            setTimeout(function () { window.connectServer(true); }, 700);
           }
         } catch (e) {}
       }
@@ -856,7 +864,9 @@
           }
         } catch (e) {}
         if (window.location.protocol !== 'file:') return window.location.origin;
-        return '';
+        // Android package is served from file://; use the public SHIBL Render API by default.
+        // This is a public endpoint URL, not a secret or credential.
+        return 'https://shibl-trading.onrender.com';
       }
       async function subscriberApi(path, options) {
         var token = currentUserToken;
@@ -886,6 +896,8 @@
           var data = await response.json();
           if (!data || data.ok !== true || !data.user || data.user.role !== 'user') throw new Error('invalid subscriber');
           currentUserToken = token;
+          // Persist the device-bound subscription token across app restarts.
+          // Server-side expiry/revocation is checked on every request and on resume.
           try { localStorage.setItem('shiblSubscriberToken_v1', token); } catch (e) {}
           return true;
         } catch (e) {
