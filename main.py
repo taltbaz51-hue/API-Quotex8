@@ -27,6 +27,10 @@ from quotex_client import (
     normalize_symbol,
     connection_status,
     close_client,
+    bridge_enabled,
+    real_allowed,
+    place_order,
+    check_result,
 )
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
@@ -50,7 +54,12 @@ connection_state = {
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if bridge_enabled() and os.getenv("QUOTEX_AUTOCONNECT", "").strip().lower() == "true":
+        asyncio.create_task(_bridge_connect_and_feed(os.getenv("QUOTEX_ACCOUNT", "PRACTICE")))
     yield
+    task = _feeder["task"]
+    if task is not None:
+        task.cancel()
     try:
         await close_client()
     except Exception:
@@ -272,7 +281,7 @@ async def owner_login(data: OwnerLoginRequest):
     _OWNER_SESSIONS[token] = {"expires": now + 3600, "device_hash": device_digest}
     return {"ok": True, "owner_session": token, "expires_in": 3600}
 
-@app.post("/api/owner/logout")
+@app.post("/api/owner/logout", dependencies=[Depends(require_admin)])
 async def owner_logout(x_owner_session: str = Header(default="")):
     _OWNER_SESSIONS.pop(x_owner_session, None)
     return {"ok": True}
@@ -596,14 +605,115 @@ async def health():
         "version": VERSION,
     }
 
+# ==================================================
+# UNOFFICIAL QUOTEX BRIDGE (pyquotex) — SHIBL_QUOTEX_MODE=pyquotex
+# ==================================================
+
+_feeder = {"task": None, "last_cycle": None, "last_error": None}
+_order_log = {}   # user_id -> list of broker-confirmed results (in memory)
+_SCAN_FRAMES = (60, 180, 300)
+
+
+async def _feed_once():
+    """Pull closed candles from Quotex and store them where the Waker reads them."""
+    import time as _t
+    limit = max(1, min(12, int(os.getenv("SHIBL_SCAN_LIMIT", "6") or 6)))
+    for category in ("STANDARD", "OTC"):
+        assets = [a for a in await get_assets(category) if a.get("is_open")][:limit]
+        for asset in assets:
+            pair = normalize_symbol(asset["symbol"])
+            for frame in _SCAN_FRAMES:
+                rows = await get_candles(pair, frame)
+                now = _t.time()
+                # drop the still-forming candle
+                rows = [r for r in rows if r["time"] + frame <= now + 1]
+                if len(rows) < 30:
+                    continue
+                shaped = [{"open": r["open"], "high": r["high"], "low": r["low"],
+                           "close": r["close"], "timestamp": r["time"], "isOpen": False}
+                          for r in rows[-200:]]
+                try:
+                    candles = _validate_bridge_candles(shaped)
+                except ValueError:
+                    continue
+                latest_closed_at = datetime.fromisoformat(candles[-1]["timestamp"]).timestamp() + frame
+                _bridge_market_cache[(pair, frame)] = {
+                    "pair": pair, "market": category, "frame": frame, "candles": candles,
+                    "higher_timeframe_candles": [], "received_at": now,
+                    "latest_closed_at": latest_closed_at, "source": "quotex_pyquotex",
+                    "trusted_source": True, "price_match_verified": True, "asset_open": True,
+                }
+                await asyncio.sleep(0.4)  # be gentle with Quotex
+
+
+async def _feeder_loop():
+    backoff = 5
+    while True:
+        try:
+            if not connection_status()["connected"]:
+                ok, msg = await connect_account(connection_state.get("account_type") or "PRACTICE")
+                if not ok:
+                    _feeder["last_error"] = msg
+                    await asyncio.sleep(min(120, backoff)); backoff = min(120, backoff * 2)
+                    continue
+            await _feed_once()
+            _feeder["last_cycle"] = datetime.now(timezone.utc).isoformat()
+            _feeder["last_error"] = None
+            backoff = 5
+            await asyncio.sleep(20)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _feeder["last_error"] = type(exc).__name__
+            await asyncio.sleep(min(120, backoff)); backoff = min(120, backoff * 2)
+
+
+async def _bridge_connect_and_feed(account_type: str):
+    ok, msg = await connect_account(account_type)
+    connection_state.update({
+        "connected": ok, "account_type": normalize_mode_name(account_type),
+        "account_ready": ok, "account_verified": ok, "message": msg,
+        "last_check": datetime.now(timezone.utc).isoformat(),
+    })
+    if ok and (_feeder["task"] is None or _feeder["task"].done()):
+        _feeder["task"] = asyncio.create_task(_feeder_loop())
+    return ok, msg
+
+
+def normalize_mode_name(value: str) -> str:
+    return "REAL" if str(value).strip().upper() in ("REAL", "LIVE") else "PRACTICE"
+
+
 @app.get("/api/bootstrap")
 async def bootstrap(mode: str = "DEMO"):
     """Legacy UI compatibility: confirms server only, never account login."""
     requested = mode.strip().upper()
     if requested not in ("DEMO", "PRACTICE", "LIVE", "REAL"):
         raise HTTPException(400, "Invalid account mode")
+    if bridge_enabled():
+        st = connection_status()
+        payload = {
+            "ok": True, "connected": True, "server_online": True,
+            "bridge_mode": "pyquotex", "bridge_connected": bool(st["connected"]),
+            "account_connected": bool(st["connected"]), "synced": False,
+            "mode": "DEMO" if requested in ("DEMO", "PRACTICE") else "LIVE",
+            "balance": None, "demoBalance": None, "liveBalance": None,
+            "accountVerified": bool(st["connected"]), "read_only": not st["connected"],
+            "execution_enabled": bool(st["connected"]),
+            "message": st["message"],
+        }
+        if st["connected"]:
+            try:
+                acc = await get_account()
+                key = "liveBalance" if st.get("account_mode") == "REAL" else "demoBalance"
+                payload.update({"balance": acc["balance"], key: acc["balance"], "synced": True,
+                                "mode": "LIVE" if st.get("account_mode") == "REAL" else "DEMO"})
+            except Exception as exc:
+                payload["message"] = "تعذر جلب الرصيد: " + type(exc).__name__
+        return payload
     return {
         "ok": True, "connected": True, "server_online": True,
+        "bridge_mode": None, "bridge_connected": False,
         "account_connected": False, "synced": False,
         "mode": "DEMO" if requested in ("DEMO", "PRACTICE") else "LIVE",
         "balance": None, "demoBalance": None, "liveBalance": None,
@@ -623,8 +733,8 @@ async def capabilities():
         "quotex_browser_launch": _browser_configured(), "quotex_embedded_iframe": False,
         "remote_browser_embedded": _browser_configured(),
         "remote_browser_mode": "private_owner_only" if _browser_configured() else "not_configured",
-        "quotex_account_bridge": False, "account_balance_sync": False,
-        "asset_switch": False, "demo_broker_execution": False, "real_broker_execution": False,
+        "quotex_account_bridge": bridge_enabled(), "account_balance_sync": bridge_enabled(),
+        "asset_switch": False, "demo_broker_execution": bridge_enabled(), "real_broker_execution": bridge_enabled() and real_allowed(),
         "execution_enabled": False,
         "message": "لا يوجد موصل حساب Quotex موثّق في هذه الحزمة؛ لا اتصال حساب ولا تنفيذ صفقات."
     }
@@ -647,7 +757,7 @@ async def platform_proxy_disabled():
 
 
 
-@app.get("/api/status")
+@app.get("/api/status", dependencies=[Depends(require_admin)])
 async def status():
     state = connection_status()
     connected_now = bool(state.get("connected"))
@@ -662,10 +772,25 @@ async def status():
         "message": state.get("message"),
     }
 
-@app.post("/api/connect")
+@app.post("/api/connect", dependencies=[Depends(require_admin)])
 async def api_connect(data: ConnectRequest):
     """Confirm SHIBL server availability only; never claim Quotex is connected."""
     requested = data.account_type.strip().upper()
+
+    if bridge_enabled():
+        mode_name = normalize_mode_name(requested)
+        if mode_name == "REAL" and not (real_allowed() and data.confirm_real):
+            raise HTTPException(403, "REAL مقفول: يلزم SHIBL_ALLOW_REAL=true على السيرفر وتأكيد صريح من المالك.")
+        ok, msg = await _bridge_connect_and_feed(mode_name)
+        balance = None
+        if ok:
+            try:
+                balance = (await get_account())["balance"]
+            except Exception:
+                balance = None
+        return {"ok": True, "success": ok, "server_connected": True, "connected": ok,
+                "account_ready": ok, "account_verified": ok, "account_type": mode_name,
+                "balance": balance, "message": msg}
 
     if requested in ("DEMO", "PRACTICE"):
         mode = "PRACTICE"
@@ -705,7 +830,7 @@ async def api_connect(data: ConnectRequest):
 # ASSETS
 # ==================================================
 
-@app.get("/api/assets")
+@app.get("/api/assets", dependencies=[Depends(current_user)])
 async def api_assets(market: str = "STANDARD"):
     category = market.strip().upper()
     if not connection_status()["connected"]:
@@ -833,6 +958,8 @@ async def websocket_market(
 
 @app.get("/api/trade-results")
 async def get_trade_results(user: dict = Depends(current_user)):
+    if bridge_enabled():
+        return {"ok": True, "results": _order_log.get(user["id"], [])[-100:]}
     raise HTTPException(410, "لا توجد صفقات منفذة. نتائج Waker التعليمية منفصلة ومتاحة عبر /api/waker/history.")
 
 
@@ -842,6 +969,30 @@ async def get_trade_results(user: dict = Depends(current_user)):
 
 @app.post("/api/demo/order")
 async def demo_order(order: dict, user: dict = Depends(current_user)):
+    st = connection_status()
+    if bridge_enabled() and st["connected"]:
+        if st.get("account_mode") == "REAL" and not real_allowed():
+            raise HTTPException(403, "REAL مقفول.")
+        try:
+            pair = order.get("pair") or ""
+            info = await place_order(pair, order.get("direction"), order.get("amount"),
+                                     order.get("duration", 60))
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(400, detail=str(exc))
+        except Exception as exc:
+            raise HTTPException(502, detail=str(exc))
+        record = {"pair": pair, "direction": order.get("direction"), "amount": order.get("amount"),
+                  "account": st.get("account_mode"), "broker_order": info, "status": "OPEN"}
+        _order_log.setdefault(user["id"], []).append(record)
+
+        async def _settle(rec):
+            try:
+                res = await check_result(rec["broker_order"], timeout=int(order.get("duration", 60)) + 120)
+                rec["status"] = "SETTLED"; rec["broker_result"] = str(res)[:300]
+            except Exception as exc:
+                rec["status"] = "UNKNOWN"; rec["broker_result"] = type(exc).__name__
+        asyncio.create_task(_settle(record))
+        return {"ok": True, "sent": True, "account": st.get("account_mode"), "order": record}
     # DEMO is not simulated as a broker fill: only a real authorized broker adapter
     # may acknowledge an order. Until one exists, fail closed and never fabricate fills.
     raise HTTPException(
@@ -851,7 +1002,7 @@ async def demo_order(order: dict, user: dict = Depends(current_user)):
     )
 
 
-@app.get("/api/account")
+@app.get("/api/account", dependencies=[Depends(require_admin)])
 async def account():
     if not connection_status()["connected"]:
         raise HTTPException(
@@ -869,7 +1020,7 @@ async def account():
         raise HTTPException(status_code=503, detail=str(exc))
 
 
-@app.get("/api/candles")
+@app.get("/api/candles", dependencies=[Depends(current_user)])
 async def candles(
     asset: str = "EURUSD",
     period: int = 60,
@@ -901,7 +1052,7 @@ async def candles(
         raise HTTPException(status_code=503, detail=str(exc))
 
 
-@app.post("/api/disconnect")
+@app.post("/api/disconnect", dependencies=[Depends(require_admin)])
 async def disconnect():
     try:
         await close_client()

@@ -15,14 +15,21 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.util.DisplayMetrics;
 public class MainActivity extends Activity {
-    private FrameLayout root;
+    private LinearLayout root;
     private WebView shiblView;
     private WebView quotexView;
     private LinearLayout quotexPanel;
+    private boolean quotexLoaded = false;
+    private boolean quotexExpanded = false;
+    private TextView sizeButton;
+
+    // Height of the small Quotex window as a share of the screen.
+    private static final float SMALL_RATIO = 0.45f;
+    private static final float LARGE_RATIO = 0.85f;
 
     private static final String SHIBL_HOME = "file:///android_asset/index.html";
     private static final String QUOTEX_HOME = "https://quotex.com/";
@@ -37,7 +44,9 @@ public class MainActivity extends Activity {
             WindowManager.LayoutParams.FLAG_FULLSCREEN
         );
 
-        root = new FrameLayout(this);
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.rgb(10, 10, 10));
         shiblView = new WebView(this);
 
         WebSettings settings = shiblView.getSettings();
@@ -67,9 +76,8 @@ public class MainActivity extends Activity {
         shiblView.setWebChromeClient(new WebChromeClient());
         shiblView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
-        root.addView(shiblView, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
+        root.addView(shiblView, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ));
 
         setContentView(root);
@@ -81,10 +89,14 @@ public class MainActivity extends Activity {
         Uri uri = Uri.parse(url);
 
         if ("shibl".equals(uri.getScheme()) && "quotex".equals(uri.getHost())) {
-            if ("/open".equals(uri.getPath())) {
+            String path = uri.getPath();
+            if ("/open".equals(path)) {
                 showQuotex();
-            } else if ("/close".equals(uri.getPath())) {
+            } else if ("/close".equals(path)) {
                 hideQuotex();
+            } else if ("/toggle".equals(path)) {
+                if (quotexPanel != null && quotexPanel.getVisibility() == View.VISIBLE) hideQuotex();
+                else showQuotex();
             }
             return true;
         }
@@ -92,28 +104,50 @@ public class MainActivity extends Activity {
         return !url.startsWith("file:///android_asset/");
     }
 
-    private void showQuotex() {
-        if (quotexPanel != null) {
-            quotexPanel.setVisibility(View.VISIBLE);
-            return;
-        }
+    private int panelHeight() {
+        DisplayMetrics m = getResources().getDisplayMetrics();
+        return Math.round(m.heightPixels * (quotexExpanded ? LARGE_RATIO : SMALL_RATIO));
+    }
 
+    private TextView barButton(String label, View.OnClickListener l) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(14);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(14), 0, dp(14), 0);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    /** Builds the small Quotex window once. Nothing is created or loaded until the user asks for it. */
+    private void buildQuotexPanel() {
         quotexPanel = new LinearLayout(this);
         quotexPanel.setOrientation(LinearLayout.VERTICAL);
         quotexPanel.setBackgroundColor(Color.rgb(10, 10, 10));
 
-        TextView closeButton = new TextView(this);
-        closeButton.setText("‹   العودة إلى شبل التداول");
-        closeButton.setTextColor(Color.WHITE);
-        closeButton.setTextSize(16);
-        closeButton.setGravity(Gravity.CENTER_VERTICAL);
-        closeButton.setPadding(dp(18), 0, dp(18), 0);
-        closeButton.setBackgroundColor(Color.rgb(25, 25, 25));
-        closeButton.setOnClickListener(v -> hideQuotex());
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(Color.rgb(25, 25, 25));
 
-        quotexPanel.addView(closeButton, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
-        ));
+        TextView title = new TextView(this);
+        title.setText("Quotex");
+        title.setTextColor(Color.rgb(212, 175, 55));
+        title.setTextSize(14);
+        title.setPadding(dp(14), 0, dp(8), 0);
+        bar.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+
+        bar.addView(barButton("\u27F3", v -> { if (quotexView != null) quotexView.reload(); }),
+            new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
+        sizeButton = barButton("\u2922", v -> toggleQuotexSize());
+        bar.addView(sizeButton,
+            new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
+        bar.addView(barButton("\u2715", v -> hideQuotex()),
+            new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
+
+        quotexPanel.addView(bar, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(40)));
 
         quotexView = new WebView(this);
         WebSettings settings = quotexView.getSettings();
@@ -142,23 +176,44 @@ public class MainActivity extends Activity {
         });
 
         quotexPanel.addView(quotexView, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1
-        ));
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        root.addView(quotexPanel, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ));
-
-        quotexView.loadUrl(QUOTEX_HOME);
+        // Below the SHIBL view: the bot keeps running above, Quotex sits in the small window.
+        root.addView(quotexPanel, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, panelHeight()));
     }
 
+    private void showQuotex() {
+        if (quotexPanel == null) buildQuotexPanel();
+        quotexPanel.setVisibility(View.VISIBLE);
+        applyPanelHeight();
+        if (quotexView != null) quotexView.onResume();
+        // Load once. Hiding and re-showing keeps the page and the login session alive.
+        if (!quotexLoaded && quotexView != null) {
+            quotexLoaded = true;
+            quotexView.loadUrl(QUOTEX_HOME);
+        }
+    }
+
+    /** Hides the window without destroying it, so the Quotex login is not lost. */
     private void hideQuotex() {
         if (quotexPanel != null) {
-            root.removeView(quotexPanel);
-            quotexPanel = null;
-            quotexView = null;
+            quotexPanel.setVisibility(View.GONE);
+            CookieManager.getInstance().flush();
         }
+    }
+
+    private void toggleQuotexSize() {
+        quotexExpanded = !quotexExpanded;
+        applyPanelHeight();
+    }
+
+    private void applyPanelHeight() {
+        if (quotexPanel == null) return;
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) quotexPanel.getLayoutParams();
+        lp.height = panelHeight();
+        quotexPanel.setLayoutParams(lp);
+        if (sizeButton != null) sizeButton.setText(quotexExpanded ? "\u2921" : "\u2922");
     }
 
     private int dp(int value) {
@@ -167,7 +222,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (quotexView != null) {
+        if (quotexPanel != null && quotexPanel.getVisibility() == View.VISIBLE && quotexView != null) {
             if (quotexView.canGoBack()) quotexView.goBack();
             else hideQuotex();
             return;
@@ -196,7 +251,11 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        hideQuotex();
+        if (quotexView != null) {
+            quotexView.destroy();
+            quotexView = null;
+            quotexPanel = null;
+        }
         if (shiblView != null) {
             shiblView.destroy();
             shiblView = null;
