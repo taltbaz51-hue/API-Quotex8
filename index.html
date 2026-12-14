@@ -835,7 +835,7 @@
         if (!serverApiBase) serverApiBase = getShiblApiBase();
         if (!serverApiBase) throw new Error('رابط السيرفر غير مضبوط على هذا الجهاز');
         var headers = { 'Content-Type': 'application/json', 'x-owner-session': ownerSession, 'x-owner-device': ownerDeviceKey() };
-        var res = await fetch(serverApiBase + path, { method: method || 'GET', headers: headers, body: body ? JSON.stringify(body) : undefined, credentials: 'include' });
+        var res = await fetch(serverApiBase + path, { method: method || 'GET', headers: headers, body: body ? JSON.stringify(body) : undefined, credentials: 'omit' });
         var data = await res.json().catch(function(){ return {}; });
         if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
         return data;
@@ -1103,7 +1103,7 @@
         serverApiBase = apiUrl.origin + apiUrl.pathname.replace(/\/$/, '');
         try {
           var headers = { 'Accept': 'application/json' }; if (key) headers['x-admin-key'] = key;
-          var res = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'include' });
+          var res = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'omit' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           var data = await res.json();
           if (!data || data.ok !== true || data.connected !== true) { serverConnected = false; accountSynced = false; syncAllStatusViews(); if (!silent) notify('السيرفر متاح لكن الاتصال بالمنصة غير مؤكد بعد'); return; }
@@ -1113,7 +1113,7 @@
               var cr = await fetch(serverApiBase + '/api/connect', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-session': ownerSession, 'x-owner-device': ownerDeviceKey() }, body: JSON.stringify({ account_type: accountMode === 'LIVE' ? 'REAL' : 'PRACTICE', confirm_real: false }) });
               var cj = await cr.json().catch(function () { return {}; });
               if (cj && cj.message && !silent) notify(cj.message);
-              var res2 = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'include' });
+              var res2 = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'omit' });
               if (res2.ok) data = await res2.json();
             } catch (e2) {}
           }
