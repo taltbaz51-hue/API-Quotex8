@@ -506,7 +506,7 @@
       var activeMarketFile = 'STANDARD', activeTimeframeMins = 1, plannedPair = '', plannedDirection = '', lastTriggerKey = '';
       var accountMode = 'DEMO', serverConnected = false, accountSynced = false, serverApiBase = '', serverWsUrl = '', serverPlatformUrl = '', serverSocket = null;
       var running = false, engineTimer = null, lionMoveTimer = null, wakerScanTimer = null, wakerScanBusy = false, lionBusy = false, audioCtx = null, keepAliveSource = null, wakeLockObj = null, toastTimer = null;
-      var reconnectTimer = null, reconnectAttempts = 0, manualDisconnect = false;
+      var reconnectTimer = null, reconnectAttempts = 0, manualDisconnect = false, platformAutoOpened = false;
       var tradeCount = 0, winCount = 0, lossCount = 0, winAmount = 0, lossAmount = 0, sessionProfit = 0, lastVerifiedBalance = null, ownerSession = '', currentUserToken = '', currentLang = 'ar';
       var activeTradeNodeIdx = -1, lionNodeStep = 0;
 
@@ -1107,7 +1107,13 @@
           if (!res.ok) throw new Error('HTTP ' + res.status);
           var data = await res.json();
           if (!data || data.ok !== true || data.connected !== true) { serverConnected = false; accountSynced = false; syncAllStatusViews(); if (!silent) notify('السيرفر متاح لكن الاتصال بالمنصة غير مؤكد بعد'); return; }
-          applyAccountPayload(data); if (!silent) notify('اتصل شبل بالسيرفر؛ حساب Quotex غير مربوط ما لم تؤكد المزامنة الفعلية.');
+          applyAccountPayload(data);
+          // افتح نافذة Quotex المحلية تلقائياً بعد نجاح اتصال السيرفر، مرة واحدة عند بدء التطبيق.
+          if (!platformAutoOpened && navigator.userAgent.indexOf('SHIBL_ANDROID') !== -1) {
+            platformAutoOpened = true;
+            setTimeout(function () { window.openPlatformInsideBotWindow(); }, 350);
+          }
+          if (!silent) notify('اتصل شبل بالسيرفر؛ حساب Quotex غير مربوط ما لم تؤكد المزامنة الفعلية.');
         } catch (err) { serverConnected = false; accountSynced = false; syncAllStatusViews(); scheduleAutoReconnect(); if (!silent) notify('تعذر تأكيد الاتصال بالسيرفر حالياً — جارٍ المحاولة تلقائياً'); }
       };
 
