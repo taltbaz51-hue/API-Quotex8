@@ -1,0 +1,1579 @@
+DEFAULT_ASSET = "EURUSD_otc"
+DEFAULT_PERIOD = 60
+ALLOWED_PERIODS = [5, 15, 30, 60, 120, 180, 300, 600, 900, 1800, 3600]
+
+import os
+import asyncio
+from datetime import datetime, timezone
+from pathlib import Path
+from contextlib import asynccontextmanager
+
+from fastapi import WebSocket, WebSocketDisconnect, FastAPI, HTTPException, Header, Depends, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, StreamingResponse, Response
+from starlette.background import BackgroundTask
+from pydantic import BaseModel, Field
+import hmac
+import base64
+import time
+from dotenv import load_dotenv
+
+from quotex_client import (
+    connect_account,
+    get_account,
+    get_candles,
+    get_assets,
+    switch_asset,
+    normalize_symbol,
+    connection_status,
+    close_client,
+    bridge_enabled,
+    real_allowed,
+    place_order,
+    check_result,
+)
+
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
+
+import user_store
+
+APP_NAME = "𓃦 شـبـل الـتـداول 𓃦"
+VERSION = "0.3.6"
+
+connection_lock = __import__("asyncio").Lock()
+
+connection_state = {
+    "connected": False,
+    "account_type": None,
+    "account_ready": False,
+    "account_verified": False,
+    "message": "Not connected",
+    "last_check": None,
+}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if bridge_enabled() and os.getenv("QUOTEX_AUTOCONNECT", "").strip().lower() == "true":
+        asyncio.create_task(_bridge_connect_and_feed(os.getenv("QUOTEX_ACCOUNT", "PRACTICE")))
+    yield
+    task = _feeder["task"]
+    if task is not None:
+        task.cancel()
+    try:
+        await close_client()
+    except Exception:
+        pass
+
+
+app = FastAPI(
+    title=APP_NAME,
+    version=VERSION,
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class ConnectRequest(BaseModel):
+    account_type: str = "PRACTICE"
+    confirm_real: bool = False
+
+
+class MarketCategoryRequest(BaseModel):
+    market: str = "STANDARD"
+
+
+class MarketSwitchRequest(BaseModel):
+    asset: str
+    period: int = 60
+
+
+class BridgeCandlesRequest(BaseModel):
+    pair: str
+    market: str
+    frame: int = 60
+    candles: list[dict]
+    higher_timeframe_candles: list[dict] = Field(default_factory=list)
+
+
+class AuthRequest(BaseModel):
+    username: str
+    password: str
+    activation_key: str = ""
+
+class AccessActivateRequest(BaseModel):
+    key: str
+    device_key: str
+
+class OwnerLoginRequest(BaseModel):
+    pin: str
+    device_key: str
+
+class OwnerResumeRequest(BaseModel):
+    device_key: str
+    recovery_key: str
+
+class OwnerPinChangeRequest(BaseModel):
+    current_pin: str
+    new_pin: str
+
+class ActivationKeyRequest(BaseModel):
+    duration_hours: int | None = None
+    duration_days: int | None = None
+
+
+class DeviceSessionRequest(BaseModel):
+    device_key: str
+
+
+class MemoryRequest(BaseModel):
+    key: str
+    value: object
+
+
+class LearningResultRequest(BaseModel):
+    signal_id: str
+    outcome: str
+
+
+def current_user(authorization: str = Header(default="")):
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(401, "سجل الدخول إلى حساب SHIBL أولاً")
+    user = user_store.resolve_token(token)
+    if not user:
+        raise HTTPException(401, "جلسة المستخدم غير صالحة أو انتهت؛ سجل الدخول مجدداً")
+    return {**user, "token": token}
+
+
+_OWNER_SESSIONS = {}
+_OWNER_FAILURES = {}
+
+def _owner_pin_hash(pin: str, salt: bytes) -> str:
+    import hashlib
+    return hashlib.pbkdf2_hmac("sha256", pin.encode(), salt, 310000).hex()
+
+def _owner_pin_record():
+    stored = user_store.get_owner_config("pin_record")
+    configured = os.getenv("SHIBL_OWNER_PIN", "").strip()
+    # The owner PIN is supplied only through the server environment; never ship it in source.
+    if stored:
+        return stored
+    if len(configured) < 16:
+        raise HTTPException(503, "اضبط SHIBL_OWNER_PIN بطول 16 حرفاً على الأقل في إعدادات السيرفر")
+    salt = os.urandom(16)
+    record = salt.hex() + ":" + _owner_pin_hash(configured, salt)
+    user_store.set_owner_config("pin_record", record)
+    return record
+
+def _owner_device_digest(device_key: str) -> str:
+    if not device_key or len(device_key) < 24 or len(device_key) > 256:
+        raise HTTPException(400, "معرّف جهاز المالك غير صالح")
+    return __import__("hashlib").sha256(device_key.encode("utf-8")).hexdigest()
+
+def _owner_device_record():
+    return user_store.get_owner_config("owner_device_hash")
+
+@app.get("/api/owner/device-check")
+async def owner_device_check(x_owner_device: str = Header(default="")):
+    record = _owner_device_record()
+    if not record:
+        return {"ok": True, "is_owner_device": False, "claim_available": True}
+    try:
+        digest = _owner_device_digest(x_owner_device)
+    except HTTPException:
+        return {"ok": True, "is_owner_device": False, "claim_available": False}
+    return {"ok": True, "is_owner_device": hmac.compare_digest(digest, record), "claim_available": False}
+
+def _owner_valid(token: str, device_key: str) -> bool:
+    session = _OWNER_SESSIONS.get(token)
+    if not session or session.get("expires", 0) <= int(time.time()):
+        _OWNER_SESSIONS.pop(token, None)
+        return False
+    try:
+        digest = _owner_device_digest(device_key)
+    except HTTPException:
+        return False
+    return hmac.compare_digest(digest, session.get("device_hash", ""))
+
+def require_admin(x_admin_key: str = Header(default=""), x_owner_session: str = Header(default=""), x_owner_device: str = Header(default="")):
+    if x_owner_session and _owner_valid(x_owner_session, x_owner_device):
+        return True
+    expected = os.getenv("SHIBL_ADMIN_KEY", "").strip()
+    if expected and hmac.compare_digest(x_admin_key, expected) and _owner_device_record():
+        try:
+            digest = _owner_device_digest(x_owner_device)
+            if hmac.compare_digest(digest, _owner_device_record()):
+                return True
+        except HTTPException:
+            pass
+    raise HTTPException(403, "صلاحية المالك غير متاحة من هذا الجهاز")
+
+@app.post("/api/access/activate")
+async def access_activate(data: AccessActivateRequest):
+    """One entry gate: the owner PIN unlocks the bound owner device; a subscriber key is single-use."""
+    device_digest = _owner_device_digest(data.device_key)
+    try:
+        salt_hex, expected = _owner_pin_record().split(":", 1)
+        supplied = _owner_pin_hash(data.key.strip(), bytes.fromhex(salt_hex))
+        is_owner_key = hmac.compare_digest(supplied, expected)
+    except HTTPException:
+        raise
+    except Exception:
+        is_owner_key = False
+    if is_owner_key:
+        bound_device = _owner_device_record()
+        if bound_device and not hmac.compare_digest(device_digest, bound_device):
+            raise HTTPException(403, "رمز المالك مخصص لجهاز المالك المعتمد فقط")
+        if not bound_device:
+            user_store.set_owner_config("owner_device_hash", device_digest)
+        now = int(time.time())
+        token = __import__("secrets").token_urlsafe(48)
+        recovery_key = __import__("secrets").token_urlsafe(48)
+        recovery_hash = __import__("hashlib").sha256(recovery_key.encode()).hexdigest()
+        user_store.set_owner_config("owner_recovery_hash", recovery_hash)
+        _OWNER_SESSIONS[token] = {"expires": now + 3600, "device_hash": device_digest}
+        return {"ok": True, "role": "owner", "owner_session": token, "owner_recovery_key": recovery_key, "expires_in": 3600}
+    try:
+        result = user_store.activate_with_key(data.device_key, data.key)
+        return {"ok": True, "role": "user", **result}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+@app.post("/api/owner/resume")
+async def owner_resume(data: OwnerResumeRequest):
+    device_digest = _owner_device_digest(data.device_key)
+    bound_device = _owner_device_record()
+    if not bound_device or not hmac.compare_digest(device_digest, bound_device):
+        raise HTTPException(403, "هذا الهاتف غير معتمد كجهاز المالك")
+    stored_hash = user_store.get_owner_config("owner_recovery_hash") or ""
+    supplied_hash = __import__("hashlib").sha256(data.recovery_key.encode()).hexdigest()
+    if not stored_hash or not hmac.compare_digest(supplied_hash, stored_hash):
+        raise HTTPException(401, "مفتاح استعادة المالك غير صالح")
+    now = int(time.time())
+    token = __import__("secrets").token_urlsafe(48)
+    _OWNER_SESSIONS[token] = {"expires": now + 3600, "device_hash": device_digest}
+    return {"ok": True, "role": "owner", "owner_session": token, "expires_in": 3600}
+
+
+@app.post("/api/access/resume")
+async def access_resume(data: DeviceSessionRequest):
+    try:
+        token_hash = __import__("hashlib").sha256(data.device_key.encode("utf-8")).hexdigest()
+        user = user_store.resolve_token(data.device_key)
+        if not user:
+            raise HTTPException(401, "لا يوجد اشتراك صالح على هذا الجهاز")
+        if user.get("role") != "user":
+            raise HTTPException(403, "هذا الجهاز ليس جهاز مشترك")
+        return {"ok": True, "role": "user", "token": data.device_key, "user": user}
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(400, "تعذر استعادة الاشتراك")
+
+@app.post("/api/owner/login")
+async def owner_login(data: OwnerLoginRequest):
+    device_digest = _owner_device_digest(data.device_key)
+    bound_device = _owner_device_record()
+    if bound_device and not hmac.compare_digest(device_digest, bound_device):
+        raise HTTPException(403, "هذا الهاتف غير معتمد كجهاز المالك")
+    now = int(time.time())
+    attempts = [x for x in _OWNER_FAILURES.get("global", []) if now - x < 900]
+    if len(attempts) >= 8:
+        raise HTTPException(429, "محاولات كثيرة؛ حاول بعد 15 دقيقة")
+    try:
+        salt_hex, expected = _owner_pin_record().split(":", 1)
+        actual = _owner_pin_hash(data.pin, bytes.fromhex(salt_hex))
+        valid = hmac.compare_digest(actual, expected)
+    except Exception:
+        valid = False
+    if not valid:
+        attempts.append(now); _OWNER_FAILURES["global"] = attempts
+        raise HTTPException(401, "رمز المالك غير صحيح")
+    _OWNER_FAILURES["global"] = []
+    if not bound_device:
+        user_store.set_owner_config("owner_device_hash", device_digest)
+    token = __import__("secrets").token_urlsafe(48)
+    _OWNER_SESSIONS[token] = {"expires": now + 3600, "device_hash": device_digest}
+    return {"ok": True, "owner_session": token, "expires_in": 3600}
+
+@app.post("/api/owner/logout", dependencies=[Depends(require_admin)])
+async def owner_logout(x_owner_session: str = Header(default="")):
+    _OWNER_SESSIONS.pop(x_owner_session, None)
+    return {"ok": True}
+
+@app.post("/api/owner/pin")
+async def owner_change_pin(data: OwnerPinChangeRequest, _: bool = Depends(require_admin)):
+    salt_hex, expected = _owner_pin_record().split(":", 1)
+    if not hmac.compare_digest(_owner_pin_hash(data.current_pin, bytes.fromhex(salt_hex)), expected):
+        raise HTTPException(401, "رمز المالك الحالي غير صحيح")
+    if len(data.new_pin) < 12 or len(data.new_pin) > 128:
+        raise HTTPException(400, "اجعل رمز المالك 12 حرفاً على الأقل")
+    salt = os.urandom(16)
+    user_store.set_owner_config("pin_record", salt.hex() + ":" + _owner_pin_hash(data.new_pin, salt))
+    _OWNER_SESSIONS.clear()
+    user_store.set_owner_config("owner_recovery_hash", "")
+    return {"ok": True, "message": "تم تغيير رمز المالك؛ سجّل الدخول مجدداً"}
+
+@app.post("/api/owner/activation-keys", dependencies=[Depends(require_admin)])
+async def owner_create_activation_key(data: ActivationKeyRequest):
+    try:
+        if data.duration_hours is not None:
+            hours = data.duration_hours
+        elif data.duration_days is not None and data.duration_days in (7, 30, 90, 365, 0):
+            hours = data.duration_days * 24
+        else:
+            raise ValueError("حدد مدة الاشتراك بالساعات")
+        key = user_store.create_activation_key(hours)
+        return {"ok": True, "activation_key": key, "duration_hours": hours}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+@app.get("/api/owner/users", dependencies=[Depends(require_admin)])
+async def owner_users():
+    return {"ok": True, "server_time": int(time.time()), "users": user_store.subscription_users()}
+
+@app.post("/api/owner/users/{user_id}/revoke", dependencies=[Depends(require_admin)])
+async def owner_revoke_user(user_id: int, revoked: bool = True):
+    if not user_store.revoke_subscription(user_id, revoked):
+        raise HTTPException(404, "لا يوجد اشتراك مرتبط بهذا الحساب")
+    return {"ok": True, "user_id": user_id, "revoked": revoked}
+
+@app.post("/api/owner/users/{user_id}/renew", dependencies=[Depends(require_admin)])
+async def owner_renew_user(user_id: int, duration_days: int = 30):
+    try:
+        if not user_store.renew_subscription(user_id, duration_days):
+            raise HTTPException(404, "لا يوجد اشتراك مرتبط بهذا الحساب")
+        return {"ok": True, "user_id": user_id, "duration_days": duration_days}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+@app.post("/api/owner/users/{user_id}/active", dependencies=[Depends(require_admin)])
+async def owner_set_user_active(user_id: int, active: bool = True):
+    if not user_store.set_user_active(user_id, active):
+        raise HTTPException(404, "المستخدم غير موجود")
+    return {"ok": True, "user_id": user_id, "active": active}
+
+
+@app.post("/api/device/session")
+async def create_device_session(data: DeviceSessionRequest):
+    if os.getenv("SHIBL_REQUIRE_ACTIVATION", "false").lower() in ("1", "true", "yes", "on"):
+        raise HTTPException(403, "يلزم مفتاح اشتراك لإنشاء حساب")
+    try:
+        return {"ok": True, **user_store.device_session(data.device_key)}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/auth/register")
+async def auth_register(data: AuthRequest):
+    if os.getenv("SHIBL_ALLOW_REGISTRATION", "true").strip().lower() not in ("1", "true", "yes", "on"):
+        raise HTTPException(403, "التسجيل الجديد مغلق حالياً")
+    try:
+        if os.getenv("SHIBL_REQUIRE_ACTIVATION", "false").lower() in ("1", "true", "yes", "on"):
+            user_store.register_with_activation(data.username, data.password, data.activation_key)
+        else:
+            user_store.register(data.username, data.password)
+        result = user_store.login(data.username, data.password)
+        if not result:
+            raise HTTPException(403, "تعذر إنشاء الجلسة؛ تحقق من الاشتراك")
+        return {"ok": True, **result}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/auth/login")
+async def auth_login(data: AuthRequest):
+    result = user_store.login(data.username, data.password)
+    if not result:
+        raise HTTPException(401, "اسم المستخدم أو كلمة المرور غير صحيحة")
+    return {"ok": True, **result}
+
+
+@app.post("/api/auth/logout")
+async def auth_logout(user: dict = Depends(current_user)):
+    user_store.logout(user["token"])
+    return {"ok": True}
+
+
+@app.get("/api/auth/me")
+async def auth_me(user: dict = Depends(current_user)):
+    return {"ok": True, "user": {k: user[k] for k in ("id", "username", "role")}}
+
+
+@app.get("/api/admin/users", dependencies=[Depends(require_admin)])
+async def admin_list_users():
+    return {"ok": True, "users": user_store.list_users()}
+
+
+@app.post("/api/admin/users/{user_id}/active", dependencies=[Depends(require_admin)])
+async def admin_set_user_active(user_id: int, active: bool):
+    if not user_store.set_user_active(user_id, active):
+        raise HTTPException(404, "المستخدم غير موجود")
+    return {"ok": True, "user_id": user_id, "active": active}
+
+
+@app.get("/api/user/memory")
+async def get_user_memory(user: dict = Depends(current_user)):
+    return {"ok": True, "memory": user_store.memory_get(user["id"])}
+
+
+@app.put("/api/user/memory")
+async def set_user_memory(data: MemoryRequest, user: dict = Depends(current_user)):
+    try:
+        user_store.memory_set(user["id"], data.key, data.value)
+        return {"ok": True, "memory": user_store.memory_get(user["id"])}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.delete("/api/user/memory/{key}")
+async def delete_user_memory(key: str, user: dict = Depends(current_user)):
+    user_store.memory_delete(user["id"], key)
+    return {"ok": True}
+
+
+@app.get("/api/user/settings/{key}")
+async def get_user_setting(key: str, user: dict = Depends(current_user)):
+    return {"ok": True, "key": key, "value": user_store.setting_get(user["id"], key)}
+
+
+@app.put("/api/user/settings/{key}")
+async def set_user_setting(key: str, value: dict, user: dict = Depends(current_user)):
+    try:
+        user_store.setting_set(user["id"], key, value)
+        return {"ok": True, "key": key, "value": value}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+
+# ==================================================
+# PRIVATE REMOTE BROWSER (OWNER-ONLY, SAME-ORIGIN PROXY)
+# ==================================================
+
+_BROWSER_PREFIX = "/browser"
+_BROWSER_COOKIE = "shibl_browser_session"
+
+def _browser_configured() -> bool:
+    return bool(os.getenv("SHIBL_BROWSER_INTERNAL_URL", "").strip() and
+                os.getenv("SHIBL_BROWSER_USER", "").strip() and
+                os.getenv("SHIBL_BROWSER_PASSWORD", "").strip() and
+                os.getenv("SHIBL_BRIDGE_KEY", "").strip())
+
+def _browser_cookie_value(expires: int) -> str:
+    secret = os.getenv("SHIBL_BRIDGE_KEY", "").encode()
+    payload = f"owner:{expires}"
+    signature = hmac.new(secret, payload.encode(), "sha256").hexdigest()
+    raw = f"{payload}:{signature}".encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+def _browser_cookie_valid(value: str | None) -> bool:
+    if not value or not os.getenv("SHIBL_BRIDGE_KEY", "").strip():
+        return False
+    try:
+        raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)).decode()
+        owner, expires_text, signature = raw.split(":", 2)
+        expires = int(expires_text)
+        payload = f"{owner}:{expires}"
+        expected = hmac.new(os.getenv("SHIBL_BRIDGE_KEY", "").encode(), payload.encode(), "sha256").hexdigest()
+        return owner == "owner" and expires >= int(time.time()) and hmac.compare_digest(signature, expected)
+    except Exception:
+        return False
+
+def _browser_upstream(path: str, query: str = "") -> str:
+    base = os.getenv("SHIBL_BROWSER_INTERNAL_URL", "").strip().rstrip("/")
+    if base and "://" not in base:
+        base = "http://" + base
+    target = f"{base}/browser/{path.lstrip('/')}"
+    return target + (f"?{query}" if query else "")
+
+def _browser_auth_header() -> str:
+    raw = f"{os.getenv('SHIBL_BROWSER_USER', '')}:{os.getenv('SHIBL_BROWSER_PASSWORD', '')}".encode()
+    return "Basic " + base64.b64encode(raw).decode()
+
+@app.post("/api/browser/session")
+async def browser_session(response: Response, _: bool = Depends(require_admin)):
+    if not _browser_configured():
+        raise HTTPException(503, "خدمة المتصفح البعيد غير مهيأة في Render بعد")
+    expires = int(time.time()) + 1800
+    response.set_cookie(
+        key=_BROWSER_COOKIE, value=_browser_cookie_value(expires),
+        max_age=1800, httponly=True, secure=bool(os.getenv("RENDER_EXTERNAL_HOSTNAME")),
+        samesite="lax", path="/browser/"
+    )
+    return {"ok": True, "url": "/browser/", "expires_in": 1800,
+            "scope": "owner_only", "control": "manual_remote_desktop"}
+
+@app.get("/api/browser/status")
+async def browser_status(x_admin_key: str = Header(default=""), x_owner_device: str = Header(default="")):
+    expected = os.getenv("SHIBL_ADMIN_KEY", "").strip()
+    try:
+        digest = _owner_device_digest(x_owner_device)
+    except HTTPException:
+        digest = ""
+    bound = _owner_device_record() or ""
+    if not expected or not bound or not hmac.compare_digest(x_admin_key, expected) or not hmac.compare_digest(digest, bound):
+        raise HTTPException(403, "صلاحية المالك مطلوبة من جهاز المالك المعتمد")
+    return {"ok": True, "configured": _browser_configured(),
+            "mode": "private_remote_desktop" if _browser_configured() else "disabled",
+            "automated_platform_actions": False,
+            "message": "المتصفح يعرض جلسة مرئية يتحكم بها المالك يدوياً؛ لا يجمع بيانات الحساب ولا ينفذ صفقات."}
+
+@app.api_route("/browser/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
+async def browser_http_proxy(path: str, request: Request):
+    if not _browser_cookie_valid(request.cookies.get(_BROWSER_COOKIE)):
+        raise HTTPException(401, "افتح جلسة المتصفح من زر المالك داخل شبل")
+    if not _browser_configured():
+        raise HTTPException(503, "خدمة المتصفح البعيد غير مهيأة")
+    import httpx
+    blocked = {"host", "connection", "content-length", "transfer-encoding", "authorization", "proxy-authorization"}
+    headers = {k: v for k, v in request.headers.items() if k.lower() not in blocked}
+    headers["Authorization"] = _browser_auth_header()
+    headers["X-Forwarded-Proto"] = "https" if os.getenv("RENDER_EXTERNAL_HOSTNAME") else request.url.scheme
+    headers["X-Forwarded-Host"] = request.headers.get("host", "")
+    if request.client:
+        headers["X-Forwarded-For"] = request.client.host
+    body = await request.body()
+    url = _browser_upstream(path, request.url.query)
+    client = httpx.AsyncClient(timeout=httpx.Timeout(3600.0, connect=15.0), follow_redirects=False)
+    try:
+        upstream_request = client.build_request(request.method, url, headers=headers, content=body)
+        upstream = await client.send(upstream_request, stream=True)
+    except Exception as exc:
+        await client.aclose()
+        raise HTTPException(502, f"تعذر الوصول إلى خدمة المتصفح: {type(exc).__name__}")
+    response_headers = {k: v for k, v in upstream.headers.items()
+                        if k.lower() not in {"connection", "keep-alive", "transfer-encoding", "server"}}
+    location = response_headers.get("location")
+    browser_base = os.getenv("SHIBL_BROWSER_INTERNAL_URL", "").strip().rstrip("/")
+    if browser_base and "://" not in browser_base:
+        browser_base = "http://" + browser_base
+    if location and browser_base and location.startswith(browser_base):
+        response_headers["location"] = location.replace(browser_base, "", 1)
+    return StreamingResponse(upstream.aiter_raw(), status_code=upstream.status_code,
+                             headers=response_headers, background=BackgroundTask(client.aclose))
+
+@app.websocket("/browser/{path:path}")
+async def browser_websocket_proxy(websocket: WebSocket, path: str):
+    if not _browser_cookie_valid(websocket.cookies.get(_BROWSER_COOKIE)) or not _browser_configured():
+        await websocket.close(code=4401)
+        return
+    try:
+        import websockets
+        upstream_url = _browser_upstream(path, websocket.url.query).replace("http://", "ws://", 1).replace("https://", "wss://", 1)
+        headers = {"Authorization": _browser_auth_header(),
+                   "Origin": websocket.headers.get("origin", "https://localhost")}
+        protocols = websocket.headers.get("sec-websocket-protocol", "")
+        protocol_list = [x.strip() for x in protocols.split(",") if x.strip()] or None
+        async with websockets.connect(upstream_url, additional_headers=headers,
+                                      subprotocols=protocol_list, max_size=None,
+                                      ping_interval=25, ping_timeout=60, open_timeout=15) as upstream:
+            await websocket.accept(subprotocol=upstream.subprotocol)
+            async def client_to_upstream():
+                while True:
+                    message = await websocket.receive()
+                    if message.get("type") == "websocket.disconnect":
+                        break
+                    if message.get("text") is not None:
+                        await upstream.send(message["text"])
+                    elif message.get("bytes") is not None:
+                        await upstream.send(message["bytes"])
+            async def upstream_to_client():
+                async for message in upstream:
+                    if isinstance(message, bytes):
+                        await websocket.send_bytes(message)
+                    else:
+                        await websocket.send_text(message)
+            tasks = [asyncio.create_task(client_to_upstream()), asyncio.create_task(upstream_to_client())]
+            done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        try:
+            await websocket.close(code=1011)
+        except Exception:
+            pass
+
+
+@app.get("/")
+async def root():
+    page = Path(__file__).with_name("index.html")
+    if not page.is_file():
+        raise HTTPException(404, "SHIBL web interface is missing")
+    return FileResponse(page, media_type="text/html; charset=utf-8")
+
+
+@app.get("/shibl-lion-emblem.png")
+async def shibl_lion_emblem():
+    image_path = Path(__file__).with_name("shibl-lion-emblem.png")
+    if not image_path.is_file():
+        raise HTTPException(404, "SHIBL lion image is missing")
+    return FileResponse(image_path, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+@app.get("/health")
+async def health():
+    return {
+        "ok": True,
+        "server": APP_NAME,
+        "version": VERSION,
+    }
+
+# ==================================================
+# UNOFFICIAL QUOTEX BRIDGE (pyquotex) — SHIBL_QUOTEX_MODE=pyquotex
+# ==================================================
+
+_feeder = {"task": None, "last_cycle": None, "last_error": None}
+_order_log = {}   # user_id -> list of broker-confirmed results (in memory)
+_SCAN_FRAMES = (60, 180, 300)
+
+
+async def _feed_once():
+    """Pull closed candles from Quotex and store them where the Waker reads them."""
+    import time as _t
+    limit = max(1, min(12, int(os.getenv("SHIBL_SCAN_LIMIT", "6") or 6)))
+    for category in ("STANDARD", "OTC"):
+        assets = [a for a in await get_assets(category) if a.get("is_open")][:limit]
+        for asset in assets:
+            pair = normalize_symbol(asset["symbol"])
+            for frame in _SCAN_FRAMES:
+                rows = await get_candles(pair, frame)
+                now = _t.time()
+                # drop the still-forming candle
+                rows = [r for r in rows if r["time"] + frame <= now + 1]
+                if len(rows) < 30:
+                    continue
+                shaped = [{"open": r["open"], "high": r["high"], "low": r["low"],
+                           "close": r["close"], "timestamp": r["time"], "isOpen": False}
+                          for r in rows[-200:]]
+                try:
+                    candles = _validate_bridge_candles(shaped)
+                except ValueError:
+                    continue
+                latest_closed_at = datetime.fromisoformat(candles[-1]["timestamp"]).timestamp() + frame
+                _bridge_market_cache[(pair, frame)] = {
+                    "pair": pair, "market": category, "frame": frame, "candles": candles,
+                    "higher_timeframe_candles": [], "received_at": now,
+                    "latest_closed_at": latest_closed_at, "source": "quotex_pyquotex",
+                    "trusted_source": True, "price_match_verified": True, "asset_open": True,
+                }
+                await asyncio.sleep(0.4)  # be gentle with Quotex
+
+
+async def _feeder_loop():
+    backoff = 5
+    while True:
+        try:
+            if not connection_status()["connected"]:
+                ok, msg = await connect_account(connection_state.get("account_type") or "PRACTICE")
+                if not ok:
+                    _feeder["last_error"] = msg
+                    await asyncio.sleep(min(120, backoff)); backoff = min(120, backoff * 2)
+                    continue
+            await _feed_once()
+            _feeder["last_cycle"] = datetime.now(timezone.utc).isoformat()
+            _feeder["last_error"] = None
+            backoff = 5
+            await asyncio.sleep(20)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _feeder["last_error"] = type(exc).__name__
+            await asyncio.sleep(min(120, backoff)); backoff = min(120, backoff * 2)
+
+
+async def _bridge_connect_and_feed(account_type: str):
+    ok, msg = await connect_account(account_type)
+    connection_state.update({
+        "connected": ok, "account_type": normalize_mode_name(account_type),
+        "account_ready": ok, "account_verified": ok, "message": msg,
+        "last_check": datetime.now(timezone.utc).isoformat(),
+    })
+    if ok and (_feeder["task"] is None or _feeder["task"].done()):
+        _feeder["task"] = asyncio.create_task(_feeder_loop())
+    return ok, msg
+
+
+def normalize_mode_name(value: str) -> str:
+    return "REAL" if str(value).strip().upper() in ("REAL", "LIVE") else "PRACTICE"
+
+
+@app.get("/api/bootstrap")
+async def bootstrap(mode: str = "DEMO"):
+    """Legacy UI compatibility: confirms server only, never account login."""
+    requested = mode.strip().upper()
+    if requested not in ("DEMO", "PRACTICE", "LIVE", "REAL"):
+        raise HTTPException(400, "Invalid account mode")
+    if bridge_enabled():
+        st = connection_status()
+        payload = {
+            "ok": True, "connected": True, "server_online": True,
+            "bridge_mode": "pyquotex", "bridge_connected": bool(st["connected"]),
+            "account_connected": bool(st["connected"]), "synced": False,
+            "mode": "DEMO" if requested in ("DEMO", "PRACTICE") else "LIVE",
+            "balance": None, "demoBalance": None, "liveBalance": None,
+            "accountVerified": bool(st["connected"]), "read_only": not st["connected"],
+            "execution_enabled": bool(st["connected"]),
+            "message": st["message"],
+        }
+        if st["connected"]:
+            try:
+                acc = await get_account()
+                key = "liveBalance" if st.get("account_mode") == "REAL" else "demoBalance"
+                payload.update({"balance": acc["balance"], key: acc["balance"], "synced": True,
+                                "mode": "LIVE" if st.get("account_mode") == "REAL" else "DEMO"})
+            except Exception as exc:
+                payload["message"] = "تعذر جلب الرصيد: " + type(exc).__name__
+        return payload
+    return {
+        "ok": True, "connected": True, "server_online": True,
+        "bridge_mode": None, "bridge_connected": False,
+        "account_connected": False, "synced": False,
+        "mode": "DEMO" if requested in ("DEMO", "PRACTICE") else "LIVE",
+        "balance": None, "demoBalance": None, "liveBalance": None,
+        "accountVerified": False, "read_only": True,
+        "execution_enabled": False,
+        "message": "خادم شبل التداول يعمل؛ هذا لا يعني أن حساب Quotex متصل."
+    }
+
+
+@app.get("/api/capabilities")
+async def capabilities():
+    return {
+        "ok": True, "version": VERSION, "web_ui": Path(__file__).with_name("index.html").is_file(),
+        "users_and_isolation": True, "subscriptions_and_activation_keys": True,
+        "owner_private_panel_api": True, "waker_engine": True, "waker_acceptance_score": 69,
+        "market_feed": {"provider": None, "configured": False, "status": "disabled", "read_only": True, "quotex_price_match_verified": False},
+        "quotex_browser_launch": _browser_configured(), "quotex_embedded_iframe": False,
+        "remote_browser_embedded": _browser_configured(),
+        "remote_browser_mode": "private_owner_only" if _browser_configured() else "not_configured",
+        "quotex_account_bridge": bridge_enabled(), "account_balance_sync": bridge_enabled(),
+        "asset_switch": False, "demo_broker_execution": bridge_enabled(), "real_broker_execution": bridge_enabled() and real_allowed(),
+        "execution_enabled": False,
+        "message": "لا يوجد موصل حساب Quotex موثّق في هذه الحزمة؛ لا اتصال حساب ولا تنفيذ صفقات."
+    }
+
+
+@app.post("/api/trade")
+async def legacy_trade_locked(order: dict):
+    raise HTTPException(423, "مقفول للحماية: لا يوجد موصل تداول رسمي ومتحقق مع Quotex. لم يتم إرسال أي أمر.")
+
+
+@app.post("/api/risk")
+async def save_risk_settings(settings: dict):
+    # Risk values are accepted for UI compatibility only; they do not enable orders.
+    return {"ok": True, "saved": False, "read_only": True, "execution_enabled": False}
+
+
+@app.get("/api/platform-proxy")
+async def platform_proxy_disabled():
+    raise HTTPException(501, "Quotex cannot be safely proxied or embedded by this server. Open the official platform in its own browser tab.")
+
+
+
+@app.get("/api/status", dependencies=[Depends(require_admin)])
+async def status():
+    state = connection_status()
+    connected_now = bool(state.get("connected"))
+
+    return {
+        **connection_state,
+        "connected": connected_now,
+        "account_ready": connected_now and bool(connection_state.get("account_ready")),
+        "account_verified": False,
+        "account_type": state.get("account_mode"),
+        "read_only": state.get("read_only", True),
+        "message": state.get("message"),
+    }
+
+@app.post("/api/connect", dependencies=[Depends(require_admin)])
+async def api_connect(data: ConnectRequest):
+    """Confirm SHIBL server availability only; never claim Quotex is connected."""
+    requested = data.account_type.strip().upper()
+
+    if bridge_enabled():
+        mode_name = normalize_mode_name(requested)
+        if mode_name == "REAL" and not (real_allowed() and data.confirm_real):
+            raise HTTPException(403, "REAL مقفول: يلزم SHIBL_ALLOW_REAL=true على السيرفر وتأكيد صريح من المالك.")
+        ok, msg = await _bridge_connect_and_feed(mode_name)
+        balance = None
+        if ok:
+            try:
+                balance = (await get_account())["balance"]
+            except Exception:
+                balance = None
+        return {"ok": True, "success": ok, "server_connected": True, "connected": ok,
+                "account_ready": ok, "account_verified": ok, "account_type": mode_name,
+                "balance": balance, "message": msg}
+
+    if requested in ("DEMO", "PRACTICE"):
+        mode = "PRACTICE"
+    elif requested in ("REAL", "LIVE"):
+        mode = "REAL"
+    else:
+        raise HTTPException(400, "Invalid account type")
+
+
+    message = (
+        "SHIBL server is reachable. "
+        "Quotex browser bridge is not paired yet."
+    )
+
+    connection_state.update({
+        "connected": False,
+        "account_type": mode,
+        "account_ready": False,
+        "account_verified": False,
+        "message": message,
+        "last_check": datetime.now(timezone.utc).isoformat(),
+    })
+
+    return {
+        "ok": True,
+        "success": True,
+        "server_connected": True,
+        "connected": False,
+        "account_ready": False,
+        "account_verified": False,
+        "account_type": mode,
+        "balance": None,
+        "message": message,
+    }
+
+# ==================================================
+# ASSETS
+# ==================================================
+
+@app.get("/api/assets", dependencies=[Depends(current_user)])
+async def api_assets(market: str = "STANDARD"):
+    category = market.strip().upper()
+    if not connection_status()["connected"]:
+        raise HTTPException(503, "Quotex market feed is not configured")
+
+    try:
+        assets = await get_assets(market)
+        return {
+            "ok": True,
+            "market": market.strip().upper(),
+            "total": len(assets),
+            "open": sum(1 for asset in assets if asset["is_open"]),
+            "assets": assets,
+        }
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(503, detail=str(exc))
+
+
+@app.post("/api/market/category")
+async def select_market_category(data: MarketCategoryRequest, user: dict = Depends(current_user)):
+    market = data.market.strip().upper()
+    if market not in ("STANDARD", "OTC"):
+        raise HTTPException(400, "Market must be STANDARD or OTC")
+    # Selection belongs to this user; never mutate a process-wide market variable.
+    user_store.setting_set(user["id"], "market", market)
+    user_store.setting_set(user["id"], "selected_asset", None)
+    return {
+        "ok": True,
+        "market": market,
+        "message": "Market category saved for this user. Waker selects the best eligible pair.",
+    }
+
+
+@app.post("/api/market/switch")
+async def market_switch(data: MarketSwitchRequest, user: dict = Depends(current_user)):
+    if not connection_status()["connected"]:
+        raise HTTPException(503, "Quotex browser bridge is not connected; platform switching is unavailable")
+    if data.period not in ALLOWED_PERIODS:
+        raise HTTPException(400, "Invalid candle period")
+    market = user_store.setting_get(user["id"], "market", "STANDARD")
+    try:
+        requested = normalize_symbol(data.asset)
+        assets = await get_assets(market)
+        match = next((item for item in assets if item["symbol"].lower() == requested.lower()), None)
+        if match is None:
+            raise HTTPException(400, f"Asset does not belong to this user's selected {market} market")
+        if not match["is_open"]:
+            raise HTTPException(409, "Selected asset is currently closed")
+        result = await switch_asset(requested, data.period)
+        user_store.setting_set(user["id"], "selected_asset", requested)
+        user_store.setting_set(user["id"], "selected_period", data.period)
+        return {"ok": True, "market": market, "asset": requested, "period": data.period,
+                "trade_executed": False, "result": result}
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(503, detail=str(exc))
+
+
+# ==================================================
+# CANDLES
+# ==================================================
+
+
+
+# ==================================================
+# WEBSOCKET MARKET STREAM
+# ==================================================
+
+@app.websocket("/ws/market")
+async def websocket_market(
+    websocket: WebSocket,
+    asset: str = DEFAULT_ASSET,
+    period: int = DEFAULT_PERIOD
+):
+    await websocket.accept()
+
+    try:
+        while True:
+            state = connection_status()
+
+            if not state["connected"]:
+                await websocket.send_json({
+                    "type": "connection",
+                    "connected": False,
+                    "error": state["message"],
+                })
+                await asyncio.sleep(3)
+                continue
+
+            try:
+                data = await get_candles(asset, period)
+
+                await websocket.send_json({
+                    "type": "candles",
+                    "connected": True,
+                    "source": "Quotex",
+                    "asset": asset,
+                    "period": period,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "candles": data,
+                })
+
+            except Exception as exc:
+                await websocket.send_json({
+                    "type": "error",
+                    "message": str(exc),
+                })
+
+            await asyncio.sleep(2)
+
+    except WebSocketDisconnect:
+        pass
+
+    except Exception:
+        try:
+            await websocket.close()
+        except Exception:
+            pass
+
+
+@app.get("/api/trade-results")
+async def get_trade_results(user: dict = Depends(current_user)):
+    if bridge_enabled():
+        return {"ok": True, "results": _order_log.get(user["id"], [])[-100:]}
+    raise HTTPException(410, "لا توجد صفقات منفذة. نتائج Waker التعليمية منفصلة ومتاحة عبر /api/waker/history.")
+
+
+# ==================================================
+# DEMO / LIVE ORDER
+# ==================================================
+
+@app.post("/api/demo/order")
+async def demo_order(order: dict, user: dict = Depends(current_user)):
+    st = connection_status()
+    if bridge_enabled() and st["connected"]:
+        if st.get("account_mode") == "REAL" and not real_allowed():
+            raise HTTPException(403, "REAL مقفول.")
+        try:
+            pair = order.get("pair") or ""
+            info = await place_order(pair, order.get("direction"), order.get("amount"),
+                                     order.get("duration", 60))
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(400, detail=str(exc))
+        except Exception as exc:
+            raise HTTPException(502, detail=str(exc))
+        record = {"pair": pair, "direction": order.get("direction"), "amount": order.get("amount"),
+                  "account": st.get("account_mode"), "broker_order": info, "status": "OPEN"}
+        _order_log.setdefault(user["id"], []).append(record)
+
+        async def _settle(rec):
+            try:
+                res = await check_result(rec["broker_order"], timeout=int(order.get("duration", 60)) + 120)
+                rec["status"] = "SETTLED"; rec["broker_result"] = str(res)[:300]
+            except Exception as exc:
+                rec["status"] = "UNKNOWN"; rec["broker_result"] = type(exc).__name__
+        asyncio.create_task(_settle(record))
+        return {"ok": True, "sent": True, "account": st.get("account_mode"), "order": record}
+    # DEMO is not simulated as a broker fill: only a real authorized broker adapter
+    # may acknowledge an order. Until one exists, fail closed and never fabricate fills.
+    raise HTTPException(
+        status_code=503,
+        detail="تنفيذ Quotex DEMO غير مربوط. لم يتم إرسال الصفقة ولم يتم تسجيل نتيجة وهمية.",
+        headers={"X-SHIBL-Execution": "disabled", "X-SHIBL-Reason": "broker_adapter_missing"},
+    )
+
+
+@app.get("/api/account", dependencies=[Depends(require_admin)])
+async def account():
+    if not connection_status()["connected"]:
+        raise HTTPException(
+            status_code=503,
+            detail="Quotex is not connected",
+        )
+
+    try:
+        return {
+            "ok": True,
+            **await get_account(),
+            "account_verified": False,
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/api/candles", dependencies=[Depends(current_user)])
+async def candles(
+    asset: str = "EURUSD",
+    period: int = 60,
+    count: int = 100,
+):
+    if period not in [5, 10, 15, 30, 60, 120, 180, 300, 600, 900, 1800, 3600]:
+        raise HTTPException(status_code=400, detail="Invalid candle period")
+
+    if count < 1 or count > 500:
+        raise HTTPException(status_code=400, detail="Invalid candle count")
+
+    if not connection_status()["connected"]:
+        raise HTTPException(
+            status_code=503,
+            detail="Market data connection is not available",
+        )
+
+    try:
+        data = await get_candles(asset, period)
+
+        return {
+            "ok": True,
+            "asset": asset,
+            "period": period,
+            "count": min(count, len(data)),
+            "candles": data[-count:],
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.post("/api/disconnect", dependencies=[Depends(require_admin)])
+async def disconnect():
+    try:
+        await close_client()
+    finally:
+        connection_state.update({
+            "connected": False,
+            "account_type": None,
+            "account_ready": False,
+            "account_verified": False,
+            "message": "Disconnected",
+            "last_check": datetime.now(timezone.utc).isoformat(),
+        })
+
+    return {"ok": True, "message": "Disconnected"}
+
+
+# ==================================================
+# WAKER BLOCK ANALYSIS + CLOSED-TRADE LEARNING
+# ==================================================
+from waker_engine import analyze_waker_block, WAKER_CONFIG
+
+class AnalyzeRequest(BaseModel):
+    pair: str
+    frame: str = "1M"
+    candles: list[dict] = Field(min_length=30, max_length=500)
+    higher_timeframe_candles: list[dict] | None = None
+
+def _load_pair_history(pair: str, user_id: int):
+    return user_store.learning_history(user_id, pair)
+
+
+
+# ==================================================
+# AUTHENTICATED EXTERNAL MARKET DATA BRIDGE
+# ==================================================
+
+_bridge_market_cache = {}
+_BRIDGE_MAX_AGE_SECONDS = 120
+
+
+
+def _parse_bridge_candle_time(candle):
+    from datetime import datetime, timezone
+
+    raw = (
+        candle.get("openTime")
+        or candle.get("timestamp")
+        or candle.get("time")
+    )
+    if raw is None:
+        raise ValueError("Every candle must include openTime or timestamp.")
+
+    try:
+        if isinstance(raw, (int, float)) or str(raw).strip().replace(".", "", 1).isdigit():
+            stamp = float(raw)
+            if stamp > 1_000_000_000_000:
+                stamp /= 1000.0
+            return datetime.fromtimestamp(stamp, timezone.utc)
+
+        value = str(raw).strip().replace("Z", "+00:00")
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    except (ValueError, TypeError, OverflowError):
+        raise ValueError("Invalid candle timestamp.")
+
+
+def _validate_bridge_candles(rows):
+    import math
+
+    if not isinstance(rows, list) or not 30 <= len(rows) <= 500:
+        raise ValueError("Bridge requires between 30 and 500 candles.")
+
+    clean = []
+    seen = set()
+
+    for index, candle in enumerate(rows):
+        if not isinstance(candle, dict):
+            raise ValueError(f"Invalid candle at index {index}.")
+
+        stamp = _parse_bridge_candle_time(candle)
+
+        is_open = candle.get("isOpen", False)
+        if is_open is True or str(is_open).strip().lower() in ("true", "1", "yes"):
+            continue
+
+        try:
+            o, h, l, c = [
+                float(candle[key])
+                for key in ("open", "high", "low", "close")
+            ]
+        except (KeyError, TypeError, ValueError):
+            raise ValueError(f"Invalid OHLC values at candle {index}.")
+
+        if not all(math.isfinite(v) for v in (o, h, l, c)):
+            raise ValueError(f"Non-finite OHLC value at candle {index}.")
+
+        if h < max(o, c, l) or l > min(o, c, h):
+            raise ValueError(f"Inconsistent high/low at candle {index}.")
+
+        stamp_value = stamp.timestamp()
+        if stamp_value in seen:
+            raise ValueError("Duplicate candle timestamps.")
+        seen.add(stamp_value)
+
+        clean.append({
+            "open": o,
+            "high": h,
+            "low": l,
+            "close": c,
+            "timestamp": stamp.isoformat(),
+            "isOpen": False,
+        })
+
+    clean.sort(key=lambda item: item["timestamp"])
+
+    if len(clean) < 30:
+        raise ValueError("At least 30 closed candles are required.")
+
+    return clean
+
+
+@app.post("/api/bridge/candles")
+async def receive_bridge_candles(
+    data: BridgeCandlesRequest,
+    x_bridge_key: str = Header(default="")
+):
+    import time
+
+    expected_key = os.getenv("SHIBL_BRIDGE_KEY", "")
+    if not expected_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Market bridge is not configured. Set SHIBL_BRIDGE_KEY first."
+        )
+
+    if not hmac.compare_digest(x_bridge_key, expected_key):
+        raise HTTPException(status_code=401, detail="Invalid bridge key.")
+
+    try:
+        pair = normalize_symbol(data.pair)
+        market = data.market.strip().upper()
+
+        if market not in ("STANDARD", "OTC"):
+            raise ValueError("Market must be STANDARD or OTC.")
+
+        if (market == "OTC") != pair.endswith("_otc"):
+            raise ValueError("Pair does not match selected market category.")
+
+        if data.frame not in ALLOWED_PERIODS:
+            raise ValueError("Unsupported candle period.")
+
+        candles = _validate_bridge_candles(data.candles)
+        higher = (
+            _validate_bridge_candles(data.higher_timeframe_candles)
+            if data.higher_timeframe_candles else []
+        )
+
+        now = time.time()
+        latest_closed_at = (
+            datetime.fromisoformat(candles[-1]["timestamp"]).timestamp()
+            + data.frame
+        )
+        candle_age = now - latest_closed_at
+
+        if candle_age < -30:
+            raise ValueError("Latest candle timestamp is in the future.")
+        if candle_age > _BRIDGE_MAX_AGE_SECONDS:
+            raise ValueError("Latest closed candle is stale.")
+
+        key = (pair, data.frame)
+        _bridge_market_cache[key] = {
+            "pair": pair,
+            "market": market,
+            "frame": data.frame,
+            "candles": candles,
+            "higher_timeframe_candles": higher,
+            "received_at": now,
+            "latest_closed_at": latest_closed_at,
+            "source": "external_bridge",
+            "trusted_source": False,
+            "price_match_verified": False,
+            "asset_open": None,
+        }
+
+        return {
+            "ok": True,
+            "accepted": True,
+            "pair": pair,
+            "market": market,
+            "frame": data.frame,
+            "candles_received": len(candles),
+            "market_data_ready": False,
+            "market_data_received_unverified": True,
+            "account_connected": False,
+            "account_verified": False,
+            "read_only": True,
+        }
+
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.get("/api/bridge/status")
+async def market_bridge_status():
+    import time
+
+    now = time.time()
+    streams = []
+
+    for item in _bridge_market_cache.values():
+        latest_closed_at = item.get("latest_closed_at", item["received_at"])
+        age = round(now - latest_closed_at, 2)
+        fresh = -30 <= age <= _BRIDGE_MAX_AGE_SECONDS
+
+        streams.append({
+            "pair": item["pair"],
+            "market": item["market"],
+            "frame": item["frame"],
+            "candles": len(item["candles"]),
+            "age_seconds": max(0, int(age)),
+            "fresh": fresh,
+            "source": item.get("source", "external_bridge"),
+            "trusted_source": bool(item.get("trusted_source", False)),
+            "price_match_verified": bool(item.get("price_match_verified", False)),
+        })
+
+    return {
+        "ok": True,
+        "bridge_configured": bool(os.getenv("SHIBL_BRIDGE_KEY")),
+        "market_data_received": any(x["fresh"] for x in streams),
+        "market_data_ready": any(x["fresh"] and x["trusted_source"] and x["price_match_verified"] for x in streams),
+        "account_connected": False,
+        "account_verified": False,
+        "streams": streams,
+        "read_only": True,
+    }
+
+
+@app.get("/api/market-feed/status")
+async def market_feed_status():
+    return {"ok": True, "configured": False, "provider": None,
+            "status": "disabled", "message": "مصدر OTCharts غير مستخدم في شبل التداول. يلزم مصدر Quotex موثّق.",
+            "price_match_verified": False, "trusted_source": False, "read_only": True,
+            "catalog_counts": {"STANDARD": 0, "OTC": 0},
+            "quotex_account_connected": False, "execution_enabled": False}
+
+
+@app.get("/api/market-feed/quotes")
+async def market_feed_quotes(market: str = "STANDARD"):
+    category = market.strip().upper()
+    if category not in ("STANDARD", "OTC"):
+        raise HTTPException(400, "Market must be STANDARD or OTC")
+    return {"ok": True, "market": category, "quotes": {},
+            "source": None, "price_match_verified": False}
+
+
+@app.get("/api/market-feed/assets")
+async def market_feed_assets(market: str = "STANDARD"):
+    category = market.strip().upper()
+    if category not in ("STANDARD", "OTC"):
+        raise HTTPException(400, "Market must be STANDARD or OTC")
+    return {"ok": True, "market": category, "assets": [],
+            "total": 0, "open": 0, "source": None, "price_match_verified": False}
+
+
+def _advance_waker_focus(current, last_candle_ts, missed_candles, frame):
+    """Advance focus only when a newer, trusted closed candle is available."""
+    if current is None:
+        return last_candle_ts, int(missed_candles), False
+    candle_ts = float(current["candle_ts"])
+    missed = int(missed_candles)
+    if last_candle_ts is None:
+        # Establish a baseline; do not count an already-closed candle as missed.
+        return candle_ts, missed, False
+    previous = float(last_candle_ts)
+    if candle_ts > previous:
+        missed += max(1, int((candle_ts - previous) // int(frame)))
+        last_candle_ts = candle_ts
+    return last_candle_ts, missed, missed >= 3
+
+
+@app.get("/api/waker/best-live")
+async def waker_best_live(market: str = "STANDARD", frame: int = 60, user: dict = Depends(current_user)):
+    import time
+    category = market.strip().upper()
+    if category not in ("STANDARD", "OTC"):
+        raise HTTPException(400, "Market must be STANDARD or OTC")
+    if frame not in (60, 180, 300):
+        raise HTTPException(400, "Waker frame must be 60, 180, or 300 seconds")
+    candidates, stale, unverified = [], 0, 0
+    for (pair, cached_frame), item in list(_bridge_market_cache.items()):
+        if cached_frame != frame or item.get("market") != category:
+            continue
+        if item.get("trusted_source") is not True or item.get("price_match_verified") is not True:
+            unverified += 1
+            continue
+        if item.get("asset_open") is not True:
+            continue
+        age = time.time() - item.get("latest_closed_at", 0)
+        if age < -30 or age > _BRIDGE_MAX_AGE_SECONDS:
+            stale += 1
+            continue
+        try:
+            higher_item = _bridge_market_cache.get((pair, 300)) if frame < 300 else None
+            higher_rows = (higher_item.get("candles") if higher_item and
+                           higher_item.get("market") == category and
+                           higher_item.get("trusted_source") is True and
+                           higher_item.get("price_match_verified") is True and
+                           higher_item.get("asset_open") is True and
+                           -30 <= time.time() - higher_item.get("latest_closed_at", 0) <= _BRIDGE_MAX_AGE_SECONDS else None)
+            signal = analyze_waker_block(pair, frame, item["candles"],
+                history=_load_pair_history(pair, user["id"]),
+                higher_timeframe_candles=higher_rows or item.get("higher_timeframe_candles") or None)
+            candidates.append({"signal": signal, "age": round(age, 2), "pair": pair,
+                               "candle_ts": item["latest_closed_at"], "source": item.get("source", "bridge")})
+        except (ValueError, TypeError):
+            continue
+
+    candidates.sort(key=lambda x: (x["signal"].get("score", 0), -x["age"]), reverse=True)
+    state = user_store.scan_state(user["id"], category, frame)
+
+    # Once an eligible signal is issued, keep the same pair locked until the user records its outcome.
+    if state and state.get("active_signal_id"):
+        saved = user_store.get_signal(user["id"], state["active_signal_id"])
+        if saved and not saved.get("outcome"):
+            live = next((x for x in candidates if x["pair"] == saved["pair"]), None)
+            return {"ok": True, "market": category, "frame": frame, "scanned": len(candidates),
+                    "source": live["source"] if live else "saved_user_signal",
+                    "market_data_age_seconds": live["age"] if live else None,
+                    "signal": saved["signal"], "signal_id": saved["signal_id"],
+                    "pair_locked": True, "message": "الزوج مقفول لهذا المستخدم حتى تسجيل نتيجة الإشارة.",
+                    "read_only": True, "execution_enabled": False}
+
+    locked_pair = state.get("locked_pair") if state else None
+    missed = int(state.get("missed_candles", 0)) if state else 0
+    last_ts = state.get("last_candle_ts") if state else None
+    if locked_pair:
+        current = next((x for x in candidates if x["pair"] == locked_pair), None)
+        if current is None:
+            # Missing/stale/unverified data is not a completed candle. Keep the
+            # current focus and wait; never rotate just because the feed paused.
+            user_store.save_scan_state(user["id"], category, frame, locked_pair, last_ts, missed, None)
+            return {"ok": True, "market": category, "frame": frame, "scanned": len(candidates),
+                    "stale": stale, "unverified": unverified, "signal": None,
+                    "focused_pair": locked_pair, "missed_candles": missed,
+                    "message": f"Waker ما زال يراقب {locked_pair}؛ لا توجد شمعة موثوقة جديدة لاحتسابها. العدّاد ثابت: {missed}/3.",
+                    "read_only": True, "execution_enabled": False}
+
+        last_ts, missed, rotate_focus = _advance_waker_focus(current, last_ts, missed, frame)
+        if current["signal"].get("userEligible") is True and current["signal"].get("score", 0) >= 69:
+            sid = user_store.save_signal(user["id"], current["pair"], category, frame, current["signal"], current["candle_ts"])
+            user_store.save_scan_state(user["id"], category, frame, current["pair"], current["candle_ts"], 0, sid)
+            return {"ok": True, "market": category, "frame": frame, "scanned": len(candidates),
+                    "source": current["source"], "market_data_age_seconds": current["age"],
+                    "signal": current["signal"], "signal_id": sid, "pair_locked": True,
+                    "read_only": True, "execution_enabled": False}
+        if not rotate_focus:
+            user_store.save_scan_state(user["id"], category, frame, locked_pair, last_ts, missed, None)
+            return {"ok": True, "market": category, "frame": frame, "scanned": len(candidates),
+                    "stale": stale, "unverified": unverified, "signal": None,
+                    "focused_pair": locked_pair, "missed_candles": missed,
+                    "message": f"Waker يركز على {locked_pair}؛ الشموع المكتملة بلا فرصة: {missed}/3.",
+                    "read_only": True, "execution_enabled": False}
+
+        # Rotate only after three newer completed, trusted candles without a setup.
+        candidates = [x for x in candidates if x["pair"] != locked_pair]
+        locked_pair = None
+        missed = 0
+        last_ts = None
+
+    eligible = [x for x in candidates if x["signal"].get("userEligible") is True and x["signal"].get("score", 0) >= 69]
+    if eligible:
+        best = eligible[0]
+        signal_id = user_store.save_signal(user["id"], best["pair"], category, frame, best["signal"], best["candle_ts"])
+        user_store.save_scan_state(user["id"], category, frame, best["pair"], best["candle_ts"], 0, signal_id)
+        return {"ok": True, "market": category, "frame": frame, "scanned": len(candidates),
+                "stale": stale, "unverified": unverified, "source": best["source"],
+                "market_data_age_seconds": best["age"], "signal": best["signal"],
+                "signal_id": signal_id, "pair_locked": True,
+                "read_only": True, "execution_enabled": False}
+
+    if candidates:
+        focus = candidates[0]
+        user_store.save_scan_state(user["id"], category, frame, focus["pair"], focus["candle_ts"], 0, None)
+        message = f"لا توجد فرصة 69%+ حالياً؛ بدأ التركيز على {focus['pair']} لثلاث شمعات مكتملة قبل الانتقال."
+    else:
+        message = ("البيانات وصلت، لكن مصدر الأسعار/الوقت غير موثّق مع Quotex؛ أوقف Waker التحليل الحي حمايةً لك." if unverified
+                   else "لا توجد شموع حديثة موثوقة متاحة للمسح.")
+    return {"ok": True, "market": category, "frame": frame, "scanned": len(candidates),
+            "stale": stale, "unverified": unverified, "signal": None, "message": message,
+            "verification_required": bool(unverified), "read_only": True, "execution_enabled": False}
+
+
+@app.get("/api/waker/analyze-live")
+async def waker_analyze_live(pair: str, frame: int = 60, user: dict = Depends(current_user)):
+    import time
+
+    try:
+        normalized = normalize_symbol(pair)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    item = _bridge_market_cache.get((normalized, frame))
+
+    if not item:
+        raise HTTPException(
+            status_code=404,
+            detail="No market candles received for this pair and period."
+        )
+
+    if item.get("trusted_source") is not True or item.get("price_match_verified") is not True or item.get("asset_open") is not True:
+        raise HTTPException(409, "مصدر الشموع وتطابق الأسعار مع Quotex غير موثّقين؛ التحليل الحي موقوف.")
+
+    age = time.time() - item["latest_closed_at"]
+    if age < -30 or age > _BRIDGE_MAX_AGE_SECONDS:
+        raise HTTPException(
+            status_code=409,
+            detail="Market candles are stale. Waiting for fresh data."
+        )
+
+    try:
+        higher_item = _bridge_market_cache.get((normalized, 300)) if frame < 300 else None
+        higher_rows = (higher_item.get("candles") if higher_item and
+                       higher_item.get("market") == item.get("market") and
+                       higher_item.get("trusted_source") is True and
+                       higher_item.get("price_match_verified") is True and
+                       higher_item.get("asset_open") is True and
+                       -30 <= time.time() - higher_item.get("latest_closed_at", 0) <= _BRIDGE_MAX_AGE_SECONDS else None)
+        result = analyze_waker_block(
+            normalized,
+            frame,
+            item["candles"],
+            history=_load_pair_history(normalized, user["id"]),
+            higher_timeframe_candles=higher_rows or item["higher_timeframe_candles"] or None,
+        )
+        return {
+            "ok": True,
+            "source": "Waker Block",
+            "market_data_age_seconds": round(age, 2),
+            "read_only": True,
+            "execution_enabled": False,
+            "signal": result,
+        }
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.post("/api/waker/analyze")
+async def waker_analyze(data: AnalyzeRequest, user: dict = Depends(current_user)):
+    """Analyze candles supplied by the connected market-data bridge; never places an order."""
+    pair = data.pair.strip()
+    if not pair:
+        raise HTTPException(400, "Pair is required")
+    try:
+        result = analyze_waker_block(
+            pair, data.frame, data.candles,
+            history=_load_pair_history(pair, user["id"]),
+            higher_timeframe_candles=data.higher_timeframe_candles,
+        )
+        return {"ok": True, "source": "user_supplied_candles", "market_data_verified": False,
+                "read_only": True, "execution_enabled": False, "signal": result}
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(422, detail=str(exc))
+
+
+@app.post("/api/waker/learning/closed-trade")
+async def waker_learning_closed_trade(data: LearningResultRequest, user: dict = Depends(current_user)):
+    """Store a result explicitly confirmed by this user; never fabricate trade outcomes."""
+    outcome = data.outcome.strip().lower()
+    if outcome not in ("win", "loss"):
+        raise HTTPException(400, "outcome must be win or loss")
+    try:
+        result = user_store.close_signal(user["id"], data.signal_id, outcome)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    if not result:
+        raise HTTPException(404, "الإشارة غير موجودة لهذا المستخدم")
+    return {"ok": True, **result, "learning_note": "النتيجة مسجلة كتأكيد يدوي من المستخدم وليست نتيجة منصة موثّقة آلياً."}
+
+
+@app.get("/api/waker/history")
+async def waker_history(limit: int = 100, user: dict = Depends(current_user)):
+    limit = max(1, min(int(limit), 100))
+    return {"ok": True, "history": user_store.learning_records(user["id"], limit),
+            "user_scoped": True}
+
+
+@app.get("/api/waker/config")
+async def waker_config():
+    return {"ok": True, "config": WAKER_CONFIG, "checks": [
+        {"key": key, "label": label, "weight": weight}
+        for key, label, weight in __import__("waker_engine").BASE_CHECKS
+    ], "execution_enabled": False}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", "8000")))
