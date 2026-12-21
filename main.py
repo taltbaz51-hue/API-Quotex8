@@ -116,10 +116,6 @@ class OwnerLoginRequest(BaseModel):
     pin: str
     device_key: str
 
-class OwnerResumeRequest(BaseModel):
-    device_key: str
-    recovery_key: str
-
 class OwnerPinChangeRequest(BaseModel):
     current_pin: str
     new_pin: str
@@ -131,6 +127,11 @@ class ActivationKeyRequest(BaseModel):
 
 class DeviceSessionRequest(BaseModel):
     device_key: str
+
+
+class OwnerResumeRequest(BaseModel):
+    device_key: str
+    recovery_key: str
 
 
 class MemoryRequest(BaseModel):
@@ -246,6 +247,7 @@ async def access_activate(data: AccessActivateRequest):
         return {"ok": True, "role": "user", **result}
     except ValueError as exc:
         raise HTTPException(400, str(exc))
+
 
 @app.post("/api/owner/resume")
 async def owner_resume(data: OwnerResumeRequest):

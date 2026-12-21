@@ -494,7 +494,8 @@
       var LION_FACE_URL = './shibl-lion-emblem.png';
       var LION_ROAR_OPEN_URL = './shibl-lion-emblem.png';
       var FALLBACK_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#0A0A0D"/><circle cx="40" cy="40" r="30" fill="#94A3B8"/><text x="40" y="48" font-size="30" text-anchor="middle">🦁</text></svg>');
-      var OWNER_CONFIG_KEY = 'shiblOwnerUnifiedConfig_v1';\n      var OWNER_RECOVERY_KEY = 'shiblOwnerRecoveryKey_v1';
+      var OWNER_CONFIG_KEY = 'shiblOwnerUnifiedConfig_v1';
+      var OWNER_RECOVERY_KEY = 'shiblOwnerRecoveryKey_v1';
 
       function byId(id) { return document.getElementById(id); }
       function setText(id, txt) { var el = byId(id); if (el) el.textContent = String(txt); }
@@ -1011,7 +1012,13 @@
           var data=await res.json().catch(function(){return {};});
           if(!res.ok) throw new Error(data.detail || 'تعذر التحقق من الرمز');
           if (data.role === 'owner') {
-            throw new Error('دخول المالك يتم تلقائياً من جهازه المسجل');
+            if (!data.owner_session || !data.owner_recovery_key) {
+              throw new Error('السيرفر لم يُرجع بيانات جلسة المالك؛ تحقق من تحديث السيرفر');
+            }
+            ownerSession = data.owner_session;
+            try { localStorage.setItem(OWNER_RECOVERY_KEY, data.owner_recovery_key); } catch (e) {}
+            currentUserToken = '';
+            showOwnerUnlocked();
           } else {
             currentUserToken=data.token || '';
             if (!await verifySubscriberToken(currentUserToken)) throw new Error('تم قبول المفتاح لكن تعذر اعتماد جلسة المشترك؛ حاول مرة أخرى');
