@@ -881,10 +881,12 @@
             if (parsed) { serverApiBase = parsed.origin + parsed.pathname.replace(/\/$/, ''); return serverApiBase; }
           }
         } catch (e) {}
-        if (window.location.protocol !== 'file:') return window.location.origin;
-        // Android package is served from file://; use the public SHIBL Render API by default.
-        // This is a public endpoint URL, not a secret or credential.
-        return 'https://shibl-trading.onrender.com';
+        // Android WebViewAssetLoader serves local assets from appassets.androidplatform.net.
+        // This is not the SHIBL API; use the Render backend instead.
+        if (window.location.host === 'appassets.androidplatform.net' || window.location.protocol === 'file:') {
+          return 'https://shibl-trading.onrender.com';
+        }
+        return window.location.origin;
       }
       async function subscriberApi(path, options) {
         var token = currentUserToken;
