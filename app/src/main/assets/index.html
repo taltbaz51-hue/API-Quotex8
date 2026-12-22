@@ -263,7 +263,7 @@
             <button type="button" id="toggleWinBtn" onclick="togglePlatformVisibility()" class="glass-btn h-9 px-3 rounded-lg text-xs text-lux-muted" data-i18n="collapseBtn">طيّ</button>
           </div>
         </div>
-        <div id="inBotPlatformBox" class="relative w-full h-[300px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden">
+        <div id="inBotPlatformBox" class="relative w-full h-[68vh] min-h-[420px] max-h-[720px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden">
           <div class="candle-cipher-beam"></div>
           <iframe id="platformIframe" title="منصة التداول — إدارة السيرفر الموحد" class="hidden relative z-10 w-full h-full border-0 bg-obsidian-void" allow="clipboard-read; clipboard-write; fullscreen; payment" referrerpolicy="no-referrer"></iframe>
           <div id="platformWelcomeBox" class="relative z-10 flex flex-col items-center text-center gap-3 p-6 max-w-sm">
@@ -670,9 +670,15 @@
         var box = byId('inBotPlatformBox'); if (!box) return;
         var r = box.getBoundingClientRect();
         var expanded = box.classList.contains('fixed');
-        var vh = expanded ? window.innerHeight : window.innerHeight - 76; // normal mode keeps clear of the bottom navigation dock
-        var visible = r.width > 0 && r.height > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= vh + 2 && r.right <= window.innerWidth + 2;
-        try { host.place(r.left, r.top, r.width, r.height, visible); } catch (e) {}
+        var vh = expanded ? window.innerHeight : window.innerHeight - 76;
+        var left = Math.max(0, r.left);
+        var top = Math.max(0, r.top);
+        var right = Math.min(window.innerWidth, r.right);
+        var bottom = Math.min(vh, r.bottom);
+        var width = right - left;
+        var height = bottom - top;
+        var visible = width > 40 && height > 40;
+        try { host.place(left, top, Math.max(0, width), Math.max(0, height), visible); } catch (e) {}
       }
       function platScheduleReport() { if (platRaf) return; platRaf = requestAnimationFrame(function () { platRaf = 0; platReportRect(); }); }
       function platStartTracking() {
@@ -711,7 +717,7 @@
           if (btn) btn.textContent = currentLang === 'ar' ? 'إظهار' : 'Show';
         } else {
           col.classList.add('hidden');
-          if (!box.classList.contains('fixed')) box.style.height = '300px';
+          if (!box.classList.contains('fixed')) box.style.height = '68vh';
           if (btn) btn.textContent = I18N[currentLang].collapseBtn;
           window.openPlatformInsideBotWindow();
         }
@@ -721,7 +727,7 @@
       window.togglePlatformFullscreen = function () {
         var box = byId('inBotPlatformBox'); if (!box) return;
         var expanded = box.classList.contains('fixed');
-        box.className = expanded ? 'relative w-full h-[300px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden' : 'fixed inset-3 z-50 rounded-2xl border-2 border-silver-bright bg-obsidian-void flex flex-col items-center justify-center overflow-hidden shadow-2xl';
+        box.className = expanded ? 'relative w-full h-[68vh] min-h-[420px] max-h-[720px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden' : 'fixed inset-0 z-50 bg-obsidian-void flex flex-col items-center justify-center overflow-hidden';
         box.style.height = '';
         var btn = byId('platformFullscreenBtn');
         if (btn) { btn.textContent = expanded ? (currentLang === 'ar' ? 'تكبير' : 'Expand') : (currentLang === 'ar' ? 'العودة إلى البوت' : 'Return to bot'); btn.setAttribute('aria-pressed', expanded ? 'false' : 'true'); }

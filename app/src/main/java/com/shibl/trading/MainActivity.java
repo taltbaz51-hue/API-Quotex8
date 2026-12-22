@@ -177,6 +177,7 @@ public class MainActivity extends Activity {
 
         // Sits on top of the SHIBL page; the page tells us where its platform box is (placeQuotex).
         root.addView(quotexPanel, new FrameLayout.LayoutParams(1, 1));
+        quotexPanel.setElevation(20f);
     }
 
     private void showQuotex() {
@@ -199,19 +200,43 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Moves the Quotex window onto the SHIBL page's platform box. Coordinates are CSS px of the page. */
+    /** Places the native Quotex WebView over the visible SHIBL platform area. */
     private void placeQuotex(double x, double y, double w, double h, boolean visible) {
-        if (quotexPanel == null) return;
+        if (quotexPanel == null || root == null) return;
+
         if (!quotexWanted || !visible || w < 40 || h < 40) {
             quotexPanel.setVisibility(View.INVISIBLE);
             return;
         }
+
+        int rootW = root.getWidth();
+        int rootH = root.getHeight();
+
+        if (rootW <= 0 || rootH <= 0) {
+            quotexPanel.setVisibility(View.INVISIBLE);
+            return;
+        }
+
         float d = getResources().getDisplayMetrics().density;
+
+        int left = Math.max(0, Math.round((float) x * d));
+        int top = Math.max(0, Math.round((float) y * d));
+        int right = Math.min(rootW, Math.round((float) (x + w) * d));
+        int bottom = Math.min(rootH, Math.round((float) (y + h) * d));
+
+        if (right <= left || bottom <= top) {
+            quotexPanel.setVisibility(View.INVISIBLE);
+            return;
+        }
+
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-            Math.round((float) w * d), Math.round((float) h * d));
-        lp.leftMargin = Math.round((float) x * d);
-        lp.topMargin = Math.round((float) y * d);
+            right - left, bottom - top
+        );
+        lp.leftMargin = left;
+        lp.topMargin = top;
+
         quotexPanel.setLayoutParams(lp);
+        quotexPanel.bringToFront();
         quotexPanel.setVisibility(View.VISIBLE);
     }
 
