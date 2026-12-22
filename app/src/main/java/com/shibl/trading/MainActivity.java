@@ -14,6 +14,8 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewClientCompat;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
@@ -23,12 +25,13 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private FrameLayout root;
     private WebView shiblView;
+    private WebViewAssetLoader assetLoader;
     private WebView quotexView;
     private FrameLayout quotexPanel;
     private boolean quotexLoaded = false;
     private boolean quotexWanted = false;
 
-    private static final String SHIBL_HOME = "file:///android_asset/index.html";
+    private static final String SHIBL_HOME = "https://appassets.androidplatform.net/assets/index.html";
     private static final String QUOTEX_HOME = "https://quotex.com/";
 
     /** Exposed to the bundled SHIBL page only (file:///android_asset): places the Quotex window inside its box. */
@@ -63,6 +66,9 @@ public class MainActivity extends Activity {
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(10, 10, 10));
+        assetLoader = new WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .build();
         shiblView = new WebView(this);
 
         WebSettings settings = shiblView.getSettings();
@@ -70,16 +76,25 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setLoadsImagesAutomatically(true);
-        settings.setAllowFileAccess(true);
-        settings.setAllowContentAccess(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
         settings.setAllowUniversalAccessFromFileURLs(false);
         // The SHIBL page is a local file and must be able to call the Termux/Render server.
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
 
         shiblView.addJavascriptInterface(new HostBridge(), "ShiblHost");
 
-        shiblView.setWebViewClient(new WebViewClient() {
+        shiblView.setWebViewClient(new WebViewClientCompat() {
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+                return assetLoader.shouldInterceptRequest(Uri.parse(url));
+            }
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return handleShiblNavigation(request.getUrl().toString());
@@ -116,7 +131,12 @@ public class MainActivity extends Activity {
             return true;
         }
 
-        return !url.startsWith("file:///android_asset/");
+        if ("https".equals(uri.getScheme()) &&
+            "appassets.androidplatform.net".equals(uri.getHost()) &&
+            uri.getPath() != null && uri.getPath().startsWith("/assets/")) {
+            return false;
+        }
+        return true;
     }
 
     /** Builds the Quotex view once. Nothing is created or loaded until the user connects to the server. */
