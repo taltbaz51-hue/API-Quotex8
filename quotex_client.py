@@ -108,6 +108,11 @@ async def connect_account(account_type="PRACTICE"):
     async with _lock:
         try:
             if _c is None:
+                from curl_cffi.requests import Response as CurlResponse
+                if not hasattr(CurlResponse, "reason_phrase"):
+                    CurlResponse.reason_phrase = property(
+                        lambda response: f"HTTP {response.status_code}"
+                    )
                 from pyquotex.stable_api import Quotex
                 client = Quotex(email=os.environ["QUOTEX_EMAIL"], password=os.environ["QUOTEX_PASSWORD"], lang="en")
                 ok, reason = await _w(client.connect(), 180)
