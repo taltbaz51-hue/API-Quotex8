@@ -1,9 +1,6 @@
 package com.shibl.trading;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
@@ -21,12 +18,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
-import androidx.webkit.WebViewCompat;
-import androidx.webkit.WebViewFeature;
 
-import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.Set;
 
 public class MainActivity extends Activity {
     private FrameLayout root;
@@ -38,35 +30,6 @@ public class MainActivity extends Activity {
 
     private static final String SHIBL_HOME = "file:///android_asset/index.html";
     private static final String QUOTEX_HOME = "https://quotex.com/";
-
-    // ---- Capture tool: records the first network frames of the user's OWN Quotex session on this phone.
-    // Sensitive fields are masked; nothing leaves the phone until the user copies the log and sends it.
-    private static final int CAP_MAX = 300;
-    private final ArrayDeque<String> capLog = new ArrayDeque<>();
-    private static final String CAP_JS =
-        "(function(){if(window.__shiblCap||!window.ShiblCap)return;window.__shiblCap=1;var W=window.WebSocket;"
-      + "function dump(v){try{if(typeof v==='string')return v;if(v instanceof ArrayBuffer){var u=new Uint8Array(v.slice(0,200));var s='';"
-      + "for(var i=0;i<u.length;i++){var c=u[i];s+=(c>=32&&c<127)?String.fromCharCode(c):'.';}return '[bin '+v.byteLength+'] '+s;}"
-      + "if(v&&v.size!==undefined)return '[blob '+v.size+']';return String(v);}catch(e){return '[?]';}}"
-      + "window.WebSocket=function(url,p){var ws=p!==undefined?new W(url,p):new W(url);"
-      + "try{ShiblCap.log('OPEN',String(url).split('?')[0]);}catch(e){}"
-      + "ws.addEventListener('message',function(ev){try{ShiblCap.log('IN',dump(ev.data));}catch(e){}});"
-      + "var snd=ws.send;ws.send=function(d){try{ShiblCap.log('OUT',dump(d));}catch(e){}return snd.apply(ws,arguments);};return ws;};"
-      + "window.WebSocket.prototype=W.prototype;['CONNECTING','OPEN','CLOSING','CLOSED'].forEach(function(k){window.WebSocket[k]=W[k];});})();";
-
-    /** Exposed to the Quotex page only: it can append to the masked log and nothing else. */
-    private class CaptureBridge {
-        @JavascriptInterface
-        public void log(String dir, String data) {
-            if (data == null) return;
-            String d = data.length() > 600 ? data.substring(0, 600) + "..." : data;
-            d = d.replaceAll("(?i)(\"?(token|ssid|session|password|pass|email|cookie|auth|authorization|key)\"?\\s*[:=]\\s*)\"[^\"]*\"", "$1\"***\"");
-            synchronized (capLog) {
-                capLog.addLast(System.currentTimeMillis() + " " + dir + " " + d);
-                while (capLog.size() > CAP_MAX) capLog.removeFirst();
-            }
-        }
-    }
 
     /** Exposed to the bundled SHIBL page only (file:///android_asset): places the Quotex window inside its box. */
     private class HostBridge {
@@ -82,7 +45,10 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void copyCapture() { runOnUiThread(() -> copyCaptureLog()); }
+        public void copyCapture() {
+            runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                "تسجيل بيانات الشبكة معطّل لحماية الجلسة", Toast.LENGTH_SHORT).show());
+        }
     }
 
     @Override
@@ -161,16 +127,6 @@ public class MainActivity extends Activity {
 
         quotexView = new WebView(this);
         quotexView.setBackgroundColor(Color.rgb(10, 10, 10));
-        quotexView.addJavascriptInterface(new CaptureBridge(), "ShiblCap");
-        try {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                Set<String> origins = new HashSet<>();
-                origins.add("https://*.quotex.com");
-                origins.add("https://quotex.com");
-                WebViewCompat.addDocumentStartJavaScript(quotexView, CAP_JS, origins);
-            }
-        } catch (Throwable ignored) { }
-
         WebSettings settings = quotexView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -188,12 +144,6 @@ public class MainActivity extends Activity {
 
         quotexView.setWebChromeClient(new WebChromeClient());
         quotexView.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageStarted(WebView view, String url, Bitmap favicon) {
-                super.onPageStarted(view, url, favicon);
-                view.evaluateJavascript(CAP_JS, null);
-            }
-
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String host = request.getUrl().getHost();
@@ -243,18 +193,6 @@ public class MainActivity extends Activity {
         lp.topMargin = Math.round((float) y * d);
         quotexPanel.setLayoutParams(lp);
         quotexPanel.setVisibility(View.VISIBLE);
-    }
-
-    private void copyCaptureLog() {
-        StringBuilder sb = new StringBuilder();
-        synchronized (capLog) { for (String line : capLog) sb.append(line).append('\n'); }
-        if (sb.length() == 0) {
-            Toast.makeText(this, "لا توجد بيانات ملتقطة بعد", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        cm.setPrimaryClip(ClipData.newPlainText("shibl-capture", sb.toString()));
-        Toast.makeText(this, "نُسخ السجل. ألصقه وأرسله", Toast.LENGTH_LONG).show();
     }
 
     @Override

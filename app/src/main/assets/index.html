@@ -1194,19 +1194,10 @@
           if (!res.ok) throw new Error('HTTP ' + res.status);
           var data = await res.json();
           if (!data || data.ok !== true || data.connected !== true) { serverConnected = false; accountSynced = false; syncAllStatusViews(); if (!silent) notify('السيرفر متاح لكن الاتصال بالمنصة غير مؤكد بعد'); return; }
-          // Owner device: ask the server to log in to Quotex through the unofficial bridge.
-          if (data.bridge_mode === 'pyquotex' && data.bridge_connected !== true && ownerSession) {
-            try {
-              var cr = await fetch(serverApiBase + '/api/connect', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-session': ownerSession, 'x-owner-device': ownerDeviceKey() }, body: JSON.stringify({ account_type: accountMode === 'LIVE' ? 'REAL' : 'PRACTICE', confirm_real: window.__liveConfirmed === true }) });
-              var cj = await cr.json().catch(function () { return {}; });
-              if (cj && cj.message && !silent) notify(cj.message);
-              var res2 = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'omit' });
-              if (res2.ok) data = await res2.json();
-            } catch (e2) {}
-          }
-          applyAccountPayload(data);
-          if (data.bridge_mode === 'pyquotex' && !window.__bridgeRefresh) { window.__bridgeRefresh = setInterval(function () { if (serverConnected && !manualDisconnect) window.connectServer(true); }, 30000); }
-          if (!silent) notify(data.bridge_connected ? 'اتصل شبل بالسيرفر وبحساب Quotex عبر الجسر.' : 'اتصل شبل بالسيرفر؛ حساب Quotex غير مربوط ما لم تؤكد المزامنة الفعلية.');
+      // Quotex login is performed only in SHIBL's embedded Android WebView.
+      // Do not send broker credentials or request a broker login from the backend.
+      applyAccountPayload(data);
+      if (!silent) notify('اتصل شبل بالسيرفر. افتح نافذة Quotex من داخل شبل لتسجيل الدخول.');
         } catch (err) { serverConnected = false; accountSynced = false; syncAllStatusViews(); scheduleAutoReconnect(); if (!silent) notify('تعذر تأكيد الاتصال بالسيرفر حالياً — جارٍ المحاولة تلقائياً'); }
       };
 

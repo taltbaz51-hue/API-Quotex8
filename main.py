@@ -632,7 +632,7 @@ async def health():
     }
 
 # ==================================================
-# UNOFFICIAL QUOTEX BRIDGE (pyquotex) — SHIBL_QUOTEX_MODE=pyquotex
+# LEGACY FEEDER: inactive in browser-only mode
 # ==================================================
 
 _feeder = {"task": None, "last_cycle": None, "last_error": None}
@@ -667,7 +667,7 @@ async def _feed_once():
                     "pair": pair, "market": category, "frame": frame, "candles": candles,
                     "higher_timeframe_candles": [], "received_at": now,
                     "latest_closed_at": latest_closed_at, "source": "quotex_pyquotex",
-                    "trusted_source": True, "price_match_verified": True, "asset_open": True,
+                    "trusted_source": True, "price_match_verified": False, "asset_open": True,
                 }
                 await asyncio.sleep(0.4)  # be gentle with Quotex
 
@@ -696,9 +696,10 @@ async def _feeder_loop():
 
 async def _bridge_connect_and_feed(account_type: str):
     ok, msg = await connect_account(account_type)
+    verified = bool(ok and connection_status().get("account_verified"))
     connection_state.update({
-        "connected": ok, "account_type": normalize_mode_name(account_type),
-        "account_ready": ok, "account_verified": ok, "message": msg,
+        "connected": bool(ok), "account_type": normalize_mode_name(account_type),
+        "account_ready": verified, "account_verified": verified, "message": msg,
         "last_check": datetime.now(timezone.utc).isoformat(),
     })
     if ok and (_feeder["task"] is None or _feeder["task"].done()):
@@ -724,8 +725,8 @@ async def bootstrap(mode: str = "DEMO"):
             "account_connected": bool(st["connected"]), "synced": False,
             "mode": "DEMO" if requested in ("DEMO", "PRACTICE") else "LIVE",
             "balance": None, "demoBalance": None, "liveBalance": None,
-            "accountVerified": bool(st["connected"]), "read_only": not st["connected"],
-            "execution_enabled": bool(st["connected"]),
+            "accountVerified": bool(st.get("account_verified", False)), "read_only": True,
+            "execution_enabled": False,
             "message": st["message"],
         }
         if st["connected"]:
@@ -760,9 +761,9 @@ async def capabilities():
         "remote_browser_embedded": _browser_configured(),
         "remote_browser_mode": "private_owner_only" if _browser_configured() else "not_configured",
         "quotex_account_bridge": bridge_enabled(), "account_balance_sync": bridge_enabled(),
-        "asset_switch": False, "demo_broker_execution": bridge_enabled(), "real_broker_execution": bridge_enabled() and real_allowed(),
+        "asset_switch": False, "demo_broker_execution": False, "real_broker_execution": False,
         "execution_enabled": False,
-        "message": "لا يوجد موصل حساب Quotex موثّق في هذه الحزمة؛ لا اتصال حساب ولا تنفيذ صفقات."
+        "message": "تسجيل دخول Quotex يتم من نافذة SHIBL فقط؛ مزامنة الحساب والشموع وتنفيذ الصفقات عبر السيرفر معطّلة."
     }
 
 
@@ -792,7 +793,7 @@ async def status():
         **connection_state,
         "connected": connected_now,
         "account_ready": connected_now and bool(connection_state.get("account_ready")),
-        "account_verified": False,
+        "account_verified": bool(connection_state.get("account_verified", False)),
         "account_type": state.get("account_mode"),
         "read_only": state.get("read_only", True),
         "message": state.get("message"),
@@ -814,8 +815,9 @@ async def api_connect(data: ConnectRequest):
                 balance = (await get_account())["balance"]
             except Exception:
                 balance = None
+        verified = bool(ok and connection_status().get("account_verified", False))
         return {"ok": True, "success": ok, "server_connected": True, "connected": ok,
-                "account_ready": ok, "account_verified": ok, "account_type": mode_name,
+                "account_ready": verified, "account_verified": verified, "account_type": mode_name,
                 "balance": balance, "message": msg}
 
     if requested in ("DEMO", "PRACTICE"):
