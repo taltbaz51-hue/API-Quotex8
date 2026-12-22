@@ -118,6 +118,8 @@ async def connect_account(account_type="PRACTICE"):
             _mode = mode
             return True, f"متصل بـ Quotex ({mode})"
         except Exception as exc:
+            import traceback
+            traceback.print_exc()
             _c = None
             return False, f"خطأ الجسر: {type(exc).__name__}: {exc}"
 
