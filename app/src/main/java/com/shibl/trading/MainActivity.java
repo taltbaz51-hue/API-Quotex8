@@ -35,7 +35,40 @@ public class MainActivity extends Activity {
     private static final String QUOTEX_HOME = "https://quotex.com/";
 
     /** Exposed to the bundled SHIBL page only (file:///android_asset): places the Quotex window inside its box. */
+    // Visual only: show the pair the bot is watching inside the platform. Orders do not depend on this.
+    // Only exact pair labels and the pair selector are ever clicked, never trade buttons.
+    private void switchQuotexPair(String symbol) {
+        if (quotexView == null || symbol == null || !symbol.matches("(?i)[a-z]{6}(_otc)?")) return;
+        String name = symbol.substring(0, 3).toUpperCase(java.util.Locale.ROOT) + "/" + symbol.substring(3, 6).toUpperCase(java.util.Locale.ROOT);
+        String script = (
+            "(function(){var T=__T__,OTC=__O__;window.__shiblPair='wait';\n" +
+            "function seen(e){return e&&e.offsetParent!==null;}\n" +
+            "function norm(e){return (e.textContent||'').replace(/\\s+/g,' ').trim().toUpperCase();}\n" +
+            "function find(f){return Array.from(document.querySelectorAll('button,div,span,a,li,td')).filter(function(e){return seen(e)&&e.children.length<3&&f(norm(e));})[0];}\n" +
+            "var open=document.querySelector('.asset-select__button')||find(function(t){return /^[A-Z]{3}\\/[A-Z]{3}( \\(OTC\\))?( \\d+%)?$/.test(t);});\n" +
+            "if(!open){window.__shiblPair='fail';return;}\n" +
+            "open.click();\n" +
+            "setTimeout(function(){\n" +
+            "var box=Array.from(document.querySelectorAll('input')).filter(function(i){return seen(i)&&/search|بحث/i.test(i.placeholder+' '+i.className+' '+i.type);})[0];\n" +
+            "if(box){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(box,T);box.dispatchEvent(new Event('input',{bubbles:true}));}\n" +
+            "setTimeout(function(){\n" +
+            "var want=T+(OTC?' (OTC)':'');\n" +
+            "var row=find(function(t){return t===want;});\n" +
+            "if(row){row.click();window.__shiblPair='ok';}else{window.__shiblPair='fail';}\n" +
+            "},900);},700);})();\n")
+            .replace("__T__", "'" + name + "'").replace("__O__", String.valueOf(symbol.length() > 6));
+        quotexView.evaluateJavascript(script, null);
+        quotexView.postDelayed(() -> quotexView.evaluateJavascript("window.__shiblPair", value -> {
+            if (!"\"ok\"".equals(value)) {
+                Toast.makeText(MainActivity.this, "تعذر تبديل الزوج في المنصة: " + name, Toast.LENGTH_SHORT).show();
+            }
+        }), 2500);
+    }
+
     private class HostBridge {
+        @JavascriptInterface
+        public void switchPair(final String symbol) { runOnUiThread(() -> switchQuotexPair(symbol)); }
+
         @JavascriptInterface
         public void show() { runOnUiThread(() -> showQuotex()); }
 

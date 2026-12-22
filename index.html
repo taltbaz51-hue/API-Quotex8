@@ -677,6 +677,90 @@
         if (!platRectTimer) platRectTimer = setInterval(platReportRect, 400);
         platReportRect();
       }
+      var qxAsked = false, qxTrading = false, qxCount = 0, qxLast = '';
+      async function qxCall(path, body) {
+        var r = await fetch(serverApiBase + path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'x-owner-session': ownerSession, 'x-owner-device': ownerDeviceKey() }, body: body ? JSON.stringify(body) : undefined });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(j.detail || ('HTTP ' + r.status));
+        return j;
+      }
+      var qxTimer = null, qxBusy = false;
+      async function qxDrawTick() {
+        var p = byId('qxPanel'), cv = byId('qxChart'); if (!cv || qxBusy || !ownerSession || document.hidden || p.classList.contains('hidden')) return;
+        qxBusy = true;
+        try {
+          var d = await qxCall('/api/owner/chart?pair=' + encodeURIComponent((running && qx.focus) || plannedPair || qx.pair) + '&market=' + encodeURIComponent(activeMarketFile) + '&period=' + activeTimeframeMins * 60);
+          qx.pair = d.pair; byId('qxInfo').textContent = d.pair + ' • ' + d.account_mode + ' $' + Number(d.balance).toFixed(2);
+          var c = d.candles; if (!c.length) throw new Error('لا توجد شموع حالياً');
+          var g = cv.getContext('2d'), W = cv.width = cv.clientWidth * 2, H = cv.height = cv.clientHeight * 2, s = W / c.length;
+          var hi = Math.max.apply(null, c.map(function (k) { return k.high; })), lo = Math.min.apply(null, c.map(function (k) { return k.low; }));
+          var y = function (v) { return 8 + (H - 16) * (hi - v) / ((hi - lo) || 1); };
+          c.forEach(function (k, i) {
+            g.fillStyle = k.close >= k.open ? '#22c55e' : '#ef4444';
+            g.fillRect(i * s + s / 2 - 1, y(k.high), 2, y(k.low) - y(k.high));
+            g.fillRect(i * s + s * 0.15, y(Math.max(k.open, k.close)), s * 0.7, Math.max(2, Math.abs(y(k.open) - y(k.close))));
+          });
+        } catch (e) { byId('qxInfo').textContent = e.message; }
+        qxBusy = false;
+      }
+      var qx = { pair: '' };
+      function qxShowChart() {
+        if (window.ShiblHost) { window.openPlatformInsideBotWindow(); return; } // Android app: real platform
+        var box = byId('inBotPlatformBox');
+        if (!byId('qxChart')) {
+          var p = document.createElement('div'); p.id = 'qxPanel';
+          p.className = 'absolute inset-0 z-20 flex flex-col gap-2 p-2 bg-obsidian-void';
+          p.innerHTML = '<p id="qxInfo" class="text-center text-xs font-bold text-gold-bright">جارٍ جلب الشارت…</p><canvas id="qxChart" dir="ltr" class="w-full flex-1 min-h-0"></canvas>';
+          box.appendChild(p);
+        }
+        if (!qxTimer) qxTimer = setInterval(qxDrawTick, 4000);
+        qxDrawTick();
+      }
+      async function qxOpen() {
+        var box = byId('inBotPlatformBox'); if (!box || !ownerSession) return;
+        serverApiBase = serverApiBase || getShiblApiBase(); if (!serverApiBase) return;
+        var st = await (await fetch(serverApiBase + '/api/bootstrap')).json();
+        if (st.bridge_connected) { await window.connectServer(true); qxShowChart(); return; }
+        if (byId('qxPanel')) return;
+        var p = document.createElement('div'); p.id = 'qxPanel';
+        p.className = 'absolute inset-0 z-20 flex flex-col justify-center gap-3 p-6 bg-obsidian-void';
+        p.innerHTML = '<p class="text-center text-sm font-bold text-gold-bright">تسجيل الدخول إلى Quotex</p>' +
+          ['qxEmail" type="email" placeholder="الإيميل', 'qxPass" type="password" placeholder="كلمة السر'].map(function (a) { return '<input id="' + a + '" dir="ltr" class="w-full h-11 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-silver-bright text-sm">'; }).join('') +
+          '<button type="button" id="qxGo" class="glass-btn btn-emerald-pro h-11 rounded-lg text-sm font-bold">دخول</button><p id="qxMsg" class="text-center text-xs text-lux-muted"></p>';
+        box.appendChild(p); box.scrollIntoView({ block: 'center' });
+        byId('qxGo').onclick = async function () {
+          this.disabled = true; byId('qxMsg').textContent = 'جارٍ الدخول… إذا طُلب رمز التحقق اكتبه في ترمكس';
+          try {
+            var r = await qxCall('/api/quotex/login', { email: byId('qxEmail').value, password: byId('qxPass').value });
+            if (!r.connected) throw new Error(r.message);
+            p.remove(); await window.connectServer(); qxShowChart();
+          } catch (e) { byId('qxMsg').textContent = e.message; this.disabled = false; }
+        };
+      }
+      setInterval(function () { if (!ownerSession) qxAsked = false; else if (!qxAsked) { qxAsked = true; qxOpen().catch(function () { qxAsked = false; }); } }, 1500);
+      async function qxAutoTrade() {
+        if (qxTrading) return;
+        var num = function (id) { return Number((byId(id) || {}).value) || 0; };
+        var stake = num('fixedStake'), max = num('maxTrades'), tp = num('stopProfit'), sl = num('stopLoss'), frame = activeTimeframeMins * 60;
+        var stop = function (m) { notify(m); if (running) window.startSystem(); };
+        if (stake < 1 || max < 1 || sl <= 0) return stop('حدّد مبلغ الصفقة وعدد الصفقات وإيقاف الخسارة أولاً');
+        if (qxCount >= max || (tp > 0 && sessionProfit >= tp) || sessionProfit <= -sl) return stop('توقف التداول: وصلت الحد المحدد');
+        var res = await qxCall('/api/owner/auto/signal?market=' + encodeURIComponent(activeMarketFile) + '&frame=' + frame);
+        var s = res.signal; qx.focus = res.focus;
+        if (!s) { setText('scannerAnnouncement', res.error ? 'خطأ سحب البيانات: ' + res.error : res.focus ? 'Waker يراقب ' + res.focus + ' • شموع بلا فرصة ' + res.missed + '/3' : 'بانتظار شموع المنصة…'); return; }
+        if (!running || qxTrading || qxLast === s.pair + s.candle_ts) return;
+        qxTrading = true; qxLast = s.pair + s.candle_ts; applyServerSignal(s);
+        try {
+          var o = await qxCall('/api/owner/auto/order', { pair: s.pair, direction: plannedDirection, amount: stake, duration: frame, account: accountMode === 'LIVE' ? 'REAL' : 'PRACTICE', confirm_real: window.__liveConfirmed === true });
+          qxCount += 1; setText('scannerAnnouncement', 'صفقة ' + accountMode + ' مفتوحة: ' + s.pair + ' ' + plannedDirection);
+          var d = Number((await qxCall('/api/owner/auto/result', { id: o.id, amount: stake, duration: frame })).profit);
+          if (!d) { qxTrading = false; return stop('نتيجة الصفقة غير مؤكدة (أو تعادل)، راجع سجل Quotex'); }
+          var status = d > 0 ? 'WIN' : 'LOSS';
+          handleRealTradeOutcome(status, d);
+          appendTradeRow({ pair: s.pair, direction: status === 'WIN' ? 'ربح' : 'خسارة', timeframe: activeTimeframeMins + 'M', status: status, profit: d });
+          qxTrading = false;
+        } catch (e) { qxTrading = false; stop(e.message); }
+      }
       window.openPlatformInsideBotWindow = async function () {
         var ifr = byId('platformIframe'), col = byId('inBotPlatformCollapsed'), wel = byId('platformWelcomeBox'), box = byId('inBotPlatformBox');
         if (ifr) { ifr.classList.add('hidden'); ifr.removeAttribute('src'); }
@@ -688,8 +772,8 @@
           try { window.ShiblHost.show(); } catch (e) {}
           platStartTracking();
         } else {
-          if (wel) wel.classList.remove('hidden');
-          notify('نافذة المنصة تعمل داخل تطبيق شبل على Android فقط');
+          if (wel) wel.classList.add('hidden');
+          await qxOpen();
         }
       };
 
@@ -703,10 +787,12 @@
         if (col.classList.contains('hidden')) {
           if (window.ShiblHost) { try { window.ShiblHost.hide(); } catch (e) {} }
           col.classList.remove('hidden');
+          if (byId('qxPanel')) byId('qxPanel').classList.add('hidden');
           if (!box.classList.contains('fixed')) box.style.height = '120px';
           if (btn) btn.textContent = currentLang === 'ar' ? 'إظهار' : 'Show';
         } else {
           col.classList.add('hidden');
+          if (byId('qxPanel')) byId('qxPanel').classList.remove('hidden');
           if (!box.classList.contains('fixed')) box.style.height = '300px';
           if (btn) btn.textContent = I18N[currentLang].collapseBtn;
           window.openPlatformInsideBotWindow();
@@ -718,6 +804,15 @@
         var box = byId('inBotPlatformBox'); if (!box) return;
         box.className = box.classList.contains('fixed') ? 'relative w-full h-[300px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden' : 'fixed inset-3 z-50 rounded-2xl border-2 border-silver-bright bg-obsidian-void flex flex-col items-center justify-center overflow-hidden shadow-2xl';
         box.style.height = '';
+        var full = box.classList.contains('fixed'), back = byId('qxBack');
+        // leave room for the back button on top and the dock below (the Android platform view follows this box)
+        box.style.top = full ? '64px' : ''; box.style.bottom = full ? '80px' : '';
+        if (full && !back) {
+          back = document.createElement('button'); back.id = 'qxBack'; back.type = 'button'; back.textContent = 'تصغير المنصة والعودة للبوت';
+          back.className = 'glass-btn btn-emerald-pro fixed rounded-lg text-sm font-bold';
+          back.style.cssText = 'position:fixed;top:12px;left:12px;right:12px;height:44px;z-index:100';
+          back.onclick = window.togglePlatformFullscreen; document.body.appendChild(back);
+        } else if (!full && back) back.remove();
       };
 
       async function enableScreenAndAudioKeepAlive() {
@@ -743,6 +838,8 @@
       renderPairChips();
 
       window.selectMarketFile = function (f) {
+        if (running) { notify('أطفئ الشبل أولاً حتى تغيّر ملف الأزواج'); return; }
+        qxPicked.market = true;
         activeMarketFile = f === 'OTC' ? 'OTC' : 'STANDARD';
         var bs = byId('btnStandardFile'), bo = byId('btnOtcFile');
         if (bs) { bs.classList.toggle('glass-btn-active', activeMarketFile === 'STANDARD'); bs.classList.toggle('text-lux-muted', activeMarketFile !== 'STANDARD'); }
@@ -751,13 +848,19 @@
         if (currentUserToken) subscriberApi('/api/market/category', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ market: activeMarketFile }) }).catch(function (e) { notify(e.message || 'تعذر حفظ فئة السوق'); });
       };
       window.selectTimeframe = function (mins, btn) {
+        if (running) { notify('أطفئ الشبل أولاً حتى تغيّر الفريم'); return; }
+        qxPicked.frame = true;
         activeTimeframeMins = mins; setText('tfStat', mins + 'M');
         document.querySelectorAll('.tf-btn').forEach(function (b) { b.classList.remove('glass-btn-active'); b.classList.add('text-lux-muted'); });
         if (btn) { btn.classList.remove('text-lux-muted'); btn.classList.add('glass-btn-active'); }
         setText('activePairLabel', (accountSynced && plannedPair ? plannedPair : 'GLOBE IDLE') + ' • ' + mins + 'M');
         notify('تم تحديد فريم ' + mins + ' دقيقة');
       };
-      function updateClock() { setText('liveClock', 'وقت المنصة غير متاح'); }
+      var qxOffset = null, qxPicked = { market: false, frame: false };
+      function qxNow() { return Date.now() / 1000 + (qxOffset || 0); }
+      function updateClock() { setText('liveClock', qxOffset === null ? 'وقت المنصة غير متاح' : new Date(qxNow() * 1000).toLocaleTimeString('en-GB')); }
+      setInterval(updateClock, 1000);
+      setTimeout(function () { ['btnStandardFile', 'btnOtcFile'].map(byId).concat(Array.from(document.querySelectorAll('.tf-btn'))).forEach(function (b) { if (b) { b.classList.remove('glass-btn-active'); b.classList.add('text-lux-muted'); } }); }, 0);
       function getAudioCtx() { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; if (!audioCtx) audioCtx = new C(); if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {}); return audioCtx; }
 
       window.playEntryTone = function () {
@@ -1042,6 +1145,7 @@
         c.appendChild(t); c.appendChild(m); c.appendChild(row); o.appendChild(c); document.body.appendChild(o);
       }
       window.setAccountMode = function (mode) {
+        if (running) { notify('أطفئ الشبل أولاً حتى تغيّر الحساب'); return; }
         if (normalizeMode(mode) === 'LIVE' && !window.__liveConfirmed) {
           askLiveConfirm(function () { window.__liveConfirmed = true; window.setAccountMode('LIVE'); });
           return;
@@ -1068,7 +1172,7 @@
       }
 
       function applyServerSignal(sig) {
-        if (!sig || !sig.pair || !currentUserToken) return;
+        if (!sig || !sig.pair || !(currentUserToken || ownerSession)) return;
         plannedPair = String(sig.pair); plannedDirection = String(sig.direction || sig.action || sig.bias || '').toUpperCase();
         if (plannedDirection !== 'CALL' && plannedDirection !== 'PUT') return;
         var idx = getCurrentPairsList().indexOf(plannedPair); if (idx !== -1) activeTradeNodeIdx = Math.abs((idx * 3 + plannedPair.length) % globeNodes.length);
@@ -1081,6 +1185,7 @@
       }
 
       function applyAccountPayload(data) {
+        if (data && data.platform_time) { qxOffset = data.platform_time - Date.now() / 1000; updateClock(); }
         if (!data || typeof data !== 'object' || data.ok !== true || data.connected !== true) { serverConnected = false; accountSynced = false; syncAllStatusViews(); return; }
         serverConnected = true; reconnectAttempts = 0;
         if (data.mode) { accountMode = normalizeMode(data.mode); if (byId('btnDemoAccount')) byId('btnDemoAccount').classList.toggle('glass-btn-active', accountMode === 'DEMO'); if (byId('btnLiveAccount')) byId('btnLiveAccount').classList.toggle('glass-btn-active', accountMode === 'LIVE'); updateCapitalLabelMode(); }
@@ -1137,7 +1242,7 @@
           var data = await res.json();
           if (!data || data.ok !== true || data.connected !== true) { serverConnected = false; accountSynced = false; syncAllStatusViews(); if (!silent) notify('السيرفر متاح لكن الاتصال بالمنصة غير مؤكد بعد'); return; }
           // Owner device: ask the server to log in to Quotex through the unofficial bridge.
-          if (data.bridge_mode === 'pyquotex' && data.bridge_connected !== true && ownerSession) {
+          if (data.bridge_mode === 'pyquotex' && (data.bridge_connected !== true || data.mode !== accountMode) && ownerSession) {
             try {
               var cr = await fetch(serverApiBase + '/api/connect', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-session': ownerSession, 'x-owner-device': ownerDeviceKey() }, body: JSON.stringify({ account_type: accountMode === 'LIVE' ? 'REAL' : 'PRACTICE', confirm_real: window.__liveConfirmed === true }) });
               var cj = await cr.json().catch(function () { return {}; });
@@ -1147,7 +1252,7 @@
             } catch (e2) {}
           }
           applyAccountPayload(data);
-          if (!window.__platformAutoShown && navigator.userAgent.indexOf('SHIBL_ANDROID') !== -1) { window.__platformAutoShown = true; window.openPlatformInsideBotWindow(); }
+          if (!window.__platformAutoShown && data.bridge_connected !== false && navigator.userAgent.indexOf('SHIBL_ANDROID') !== -1) { window.__platformAutoShown = true; window.openPlatformInsideBotWindow(); }
           if (data.bridge_mode === 'pyquotex' && !window.__bridgeRefresh) { window.__bridgeRefresh = setInterval(function () { if (serverConnected && !manualDisconnect) window.connectServer(true); }, 30000); }
           if (!silent) notify(data.bridge_connected ? 'اتصل شبل بالسيرفر وبحساب Quotex عبر الجسر.' : 'اتصل شبل بالسيرفر؛ حساب Quotex غير مربوط ما لم تؤكد المزامنة الفعلية.');
         } catch (err) { serverConnected = false; accountSynced = false; syncAllStatusViews(); scheduleAutoReconnect(); if (!silent) notify('تعذر تأكيد الاتصال بالسيرفر حالياً — جارٍ المحاولة تلقائياً'); }
@@ -1170,13 +1275,15 @@
       function updateCandleScannerClock() {
         var cd = byId('candleCountdown'), pb = byId('candleProgressBar'); if (!cd || !pb) return;
         if (!running) { cd.textContent = '00:00'; pb.style.width = '0%'; return; }
-        var tot = activeTimeframeMins * 60, el = Math.floor(Date.now() / 1000) % tot, rem = tot - el;
+        var tot = activeTimeframeMins * 60, el = Math.floor(qxNow()) % tot, rem = tot - el;
         cd.textContent = String(Math.floor(rem / 60)).padStart(2, '0') + ':' + String(rem % 60).padStart(2, '0');
         pb.style.width = Math.min(100, Math.max(0, (el / tot) * 100)).toFixed(1) + '%';
       }
 
       async function scanWakerOnce() {
-        if (!running || wakerScanBusy || !currentUserToken || !serverApiBase) return;
+        if (!running || wakerScanBusy || !serverApiBase) return;
+        if (ownerSession) { wakerScanBusy = true; qxAutoTrade().catch(function (e) { setText('scannerAnnouncement', e.message); }).finally(function () { wakerScanBusy = false; }); return; }
+        if (!currentUserToken) return;
         wakerScanBusy = true;
         try {
           var frame = activeTimeframeMins * 60;
@@ -1202,7 +1309,7 @@
           if (spb) spb.textContent = 'متوقف'; if (sa) sa.textContent = 'تم إيقاف التحليل';
           updateCandleScannerClock(); renderPairChips(); return;
         }
-        if (!currentUserToken) { notify('يلزم إدخال مفتاح الاشتراك أولاً'); var gate = byId('ownerEntryGate'); if (gate) gate.classList.remove('hidden'); return; }
+        if (!currentUserToken && !ownerSession) { notify('يلزم إدخال مفتاح الاشتراك أولاً'); var gate = byId('ownerEntryGate'); if (gate) gate.classList.remove('hidden'); return; }
         if (!serverApiBase) serverApiBase = getShiblApiBase();
         if (!serverApiBase) { notify('رابط سيرفر شبل غير مضبوط'); return; }
         try {
@@ -1212,7 +1319,11 @@
           if (bootData.server_online !== true) throw new Error('سيرفر شبل غير متاح');
           serverConnected = true;
         } catch (e) { notify(e.message || 'السيرفر غير متاح'); return; }
-        running = true; getAudioCtx(); enableScreenAndAudioKeepAlive();
+        if (ownerSession && !accountSynced) { notify('سجّل دخول Quotex أولاً'); qxOpen(); return; }
+        var need = !qxPicked.market ? 'حدّد ملف الأزواج أولاً' : !qxPicked.frame ? 'حدّد الفريم أولاً' : '';
+        if (!need && ownerSession) need = !(Number(byId('fixedStake').value) >= 1) ? 'حدّد مبلغ الصفقة' : !(Number(byId('maxTrades').value) >= 1) ? 'حدّد عدد الصفقات' : !(Number(byId('stopLoss').value) > 0) ? 'حدّد إيقاف الخسارة' : qxOffset === null ? 'وقت المنصة غير متاح بعد' : '';
+        if (need) { notify(need); return; }
+        qxCount = 0; running = true; getAudioCtx(); enableScreenAndAudioKeepAlive();
         if (pBtn) pBtn.classList.add('bot-running-ring'); setText('powerText', I18N[currentLang].powerRunning); if (sl) sl.classList.remove('hidden');
         if (st) { st.textContent = 'تحليل Waker نشط — قراءة فقط؛ حساب Quotex غير مربوط'; st.className = 'font-body text-sm text-profit-green'; }
         if (spb) spb.textContent = 'تحليل فقط'; if (sa) sa.textContent = 'يجري فحص السوق عبر السيرفر؛ لن تظهر إشارة دون بيانات موثوقة.';
@@ -1220,6 +1331,7 @@
         engineTimer = setInterval(updateCandleScannerClock, 1000);
         wakerScanTimer = setInterval(scanWakerOnce, 5000);
         lionMoveTimer = setInterval(function () { moveLionAcrossGlobe(); }, 2200);
+        if (ownerSession) { if (st) st.textContent = 'تداول آلي نشط — حساب ' + accountMode; if (spb) spb.textContent = 'تداول ' + accountMode; }
         renderPairChips(); scanWakerOnce();
       };
 

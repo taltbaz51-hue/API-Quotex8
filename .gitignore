@@ -40,3 +40,8 @@ local.properties
 *.bak
 *.bak-*
 .trashed-*
+
+.env
+session.json
+settings/
+.venv/

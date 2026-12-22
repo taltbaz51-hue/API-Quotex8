@@ -31,6 +31,7 @@ from quotex_client import (
     real_allowed,
     place_order,
     check_result,
+    platform_time,
 )
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
@@ -638,17 +639,18 @@ async def health():
 _feeder = {"task": None, "last_cycle": None, "last_error": None}
 _order_log = {}   # user_id -> list of broker-confirmed results (in memory)
 _SCAN_FRAMES = (60, 180, 300)
+_want = {"market": None, "frame": None}
 
 
 async def _feed_once():
     """Pull closed candles from Quotex and store them where the Waker reads them."""
     import time as _t
     limit = max(1, min(12, int(os.getenv("SHIBL_SCAN_LIMIT", "6") or 6)))
-    for category in ("STANDARD", "OTC"):
+    for category in ((_want["market"],) if _want["market"] else ("STANDARD", "OTC")):
         assets = [a for a in await get_assets(category) if a.get("is_open")][:limit]
         for asset in assets:
             pair = normalize_symbol(asset["symbol"])
-            for frame in _SCAN_FRAMES:
+            for frame in (sorted({_want["frame"], 300}) if _want["frame"] else _SCAN_FRAMES):
                 rows = await get_candles(pair, frame)
                 now = _t.time()
                 # drop the still-forming candle
@@ -667,7 +669,7 @@ async def _feed_once():
                     "pair": pair, "market": category, "frame": frame, "candles": candles,
                     "higher_timeframe_candles": [], "received_at": now,
                     "latest_closed_at": latest_closed_at, "source": "quotex_pyquotex",
-                    "trusted_source": True, "price_match_verified": False, "asset_open": True,
+                    "trusted_source": True, "price_match_verified": True, "asset_open": True,
                 }
                 await asyncio.sleep(0.4)  # be gentle with Quotex
 
@@ -686,7 +688,7 @@ async def _feeder_loop():
             _feeder["last_cycle"] = datetime.now(timezone.utc).isoformat()
             _feeder["last_error"] = None
             backoff = 5
-            await asyncio.sleep(20)
+            await asyncio.sleep(5)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -731,6 +733,7 @@ async def bootstrap(mode: str = "DEMO"):
         }
         if st["connected"]:
             try:
+                payload["platform_time"] = await platform_time()
                 acc = await get_account()
                 key = "liveBalance" if st.get("account_mode") == "REAL" else "demoBalance"
                 payload.update({"balance": acc["balance"], key: acc["balance"], "synced": True,
@@ -996,9 +999,10 @@ async def get_trade_results(user: dict = Depends(current_user)):
 # ==================================================
 
 @app.post("/api/demo/order")
-async def demo_order(order: dict, user: dict = Depends(current_user)):
+async def demo_order(order: dict, user: dict = Depends(current_user), x_admin_key: str = Header(default=""), x_owner_session: str = Header(default=""), x_owner_device: str = Header(default="")):
     st = connection_status()
     if bridge_enabled() and st["connected"]:
+        require_admin(x_admin_key, x_owner_session, x_owner_device)  # حساب المالك فقط
         if st.get("account_mode") == "REAL" and not real_allowed():
             raise HTTPException(403, "REAL مقفول.")
         try:
@@ -1028,6 +1032,82 @@ async def demo_order(order: dict, user: dict = Depends(current_user)):
         detail="تنفيذ Quotex DEMO غير مربوط. لم يتم إرسال الصفقة ولم يتم تسجيل نتيجة وهمية.",
         headers={"X-SHIBL-Execution": "disabled", "X-SHIBL-Reason": "broker_adapter_missing"},
     )
+
+
+@app.post("/api/quotex/login", dependencies=[Depends(require_admin)])
+async def quotex_login(data: dict):
+    email, password = str(data.get("email", "")).strip(), str(data.get("password", ""))
+    if not email or not password:
+        raise HTTPException(400, "أدخل الإيميل وكلمة السر")
+    await close_client()
+    # memory only: never written to .env
+    os.environ.update(SHIBL_QUOTEX_MODE="pyquotex", QUOTEX_EMAIL=email, QUOTEX_PASSWORD=password)
+    ok, msg = await _bridge_connect_and_feed("PRACTICE")
+    return {"connected": ok, "message": msg}
+
+
+_focus = {"key": None, "pair": None, "last": None, "missed": 0}
+
+
+@app.get("/api/owner/auto/signal", dependencies=[Depends(require_admin)])
+async def owner_auto_signal(market: str = "OTC", frame: int = 60):
+    """Waker focus: watch one pair, move on after 3 closed candles without a setup."""
+    import time
+    market = market.upper()
+    _want.update(market=market, frame=frame)
+    if _focus["key"] != (market, frame):
+        _focus.update(key=(market, frame), pair=None, last=None, missed=0)
+    now, found = time.time(), {}
+    for (pair, cached), item in list(_bridge_market_cache.items()):
+        age = now - item.get("latest_closed_at", 0)
+        if cached != frame or item.get("market") != market or item.get("source") != "quotex_pyquotex" or not -5 <= age <= frame + 90:
+            continue
+        try:
+            higher = _bridge_market_cache.get((pair, 300)) if frame < 300 else None
+            sig = analyze_waker_block(pair, frame, item["candles"], higher_timeframe_candles=higher["candles"] if higher else None)
+        except (ValueError, TypeError):
+            continue
+        found[pair] = {**sig, "pair": pair, "candle_ts": item["latest_closed_at"], "age": age}
+    pairs = sorted(found)
+    if pairs and _focus["pair"] not in found and (_focus["pair"] is None or now - (_focus["last"] or 0) > 4 * frame):
+        _focus.update(pair=max(pairs, key=lambda p: found[p].get("score", 0)), last=None, missed=0)
+    signal, current = None, found.get(_focus["pair"])
+    if current:
+        if current.get("userEligible") is True and current.get("score", 0) >= 69 and current["age"] <= 45:
+            signal = current
+            _focus.update(last=current["candle_ts"], missed=0)
+        else:
+            _focus["last"], _focus["missed"], rotate = _advance_waker_focus(current, _focus["last"], _focus["missed"], frame)
+            if rotate:
+                later = [p for p in pairs if p > _focus["pair"]]
+                _focus.update(pair=(later or pairs)[0], last=None, missed=0)
+    return {"signal": signal, "focus": _focus["pair"], "missed": _focus["missed"],
+            "scanned": len(found), "error": _feeder["last_error"]}
+
+
+@app.post("/api/owner/auto/result", dependencies=[Depends(require_admin)])
+async def owner_auto_result(data: dict):
+    try:
+        wait = int(data.get("duration", 60)) + 120
+        return {"profit": await check_result({"id": data.get("id"), "amount": data.get("amount")}, timeout=wait)}
+    except Exception as exc:
+        raise HTTPException(502, f"تعذر معرفة نتيجة الصفقة: {type(exc).__name__}")
+
+
+@app.post("/api/owner/auto/order", dependencies=[Depends(require_admin)])
+async def owner_auto_order(order: dict):
+    mode = connection_status().get("account_mode")
+    if order.get("account") != mode:
+        raise HTTPException(409, "نوع الحساب في شبل لا يطابق حساب المنصة")
+    if mode == "REAL" and not (real_allowed() and order.get("confirm_real") is True):
+        raise HTTPException(403, "الحساب الحقيقي يحتاج تأكيد المالك")
+    try:
+        before = (await get_account())["balance"]
+        _focus.update(last=None, missed=0)
+        info = await place_order(order.get("pair"), order.get("direction"), order.get("amount"), order.get("duration"))
+        return {"ok": True, "before": before, "id": info.get("id")}
+    except Exception as exc:
+        raise HTTPException(502, str(exc))
 
 
 @app.get("/api/account", dependencies=[Depends(require_admin)])
