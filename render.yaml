@@ -4,13 +4,13 @@ services:
     runtime: python
     plan: free
     healthCheckPath: /health
-    buildCommand: pip install -r requirements.txt && pip install -r requirements-bridge.txt
+    buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
     envVars:
       - key: SHIBL_QUOTEX_MODE
-        value: pyquotex
+        value: browser_bridge
       - key: SHIBL_ALLOW_REAL
-        value: "true"
+        value: "false"
       - key: PYTHON_VERSION
         value: 3.12.8
       - key: SHIBL_DATA_DIR
