@@ -34,9 +34,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
-  <script>document.documentElement.classList.add('owner-gate-pending');</script>
+  <script>/* startup gate disabled */</script>
   <style>
-    html.owner-gate-pending #shiblAppRoot { visibility: hidden; }
+    html.owner-gate-pending #shiblAppRoot { visibility: visible; }
     #ownerEntryGate { position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 22px; background: radial-gradient(circle at 50% 20%, rgba(245,196,67,.13), transparent 42%), rgba(3,3,4,.98); }
     #ownerEntryGate.hidden { display: none; }
     @property --ribbon-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
@@ -181,7 +181,7 @@
   </style>
 </head>
 <body class="text-lux-text font-body min-h-screen antialiased selection:bg-gold-pure selection:text-obsidian-void">
-  <div id="ownerEntryGate" class="hidden" dir="rtl">
+  <div id="ownerEntryGate" class="hidden" style="display:none!important" dir="rtl">
     <div class="glossy-card w-full max-w-sm rounded-2xl border border-gold-pure/60 p-6 flex flex-col gap-4 text-center">
       <div class="mx-auto w-16 h-16 rounded-2xl border border-gold-pure/60 bg-obsidian-void flex items-center justify-center text-gold-bright"><span class="material-symbols-outlined text-4xl">lock</span></div>
       <h2 class="font-headline text-xl font-bold text-gold-bright">دخول شبل التداول</h2>
@@ -700,7 +700,8 @@
         qxBusy = true;
         try {
           var d = await qxCall('/api/owner/chart?pair=' + encodeURIComponent((running && qx.focus) || plannedPair || qx.pair) + '&market=' + encodeURIComponent(activeMarketFile) + '&period=' + activeTimeframeMins * 60);
-          qx.pair = d.pair; byId('qxInfo').textContent = d.pair + ' • ' + d.account_mode + ' $' + Number(d.balance).toFixed(2);
+          qx.pair = d.pair; byId('qxInfo').textContent = d.pair + ' • ' + d.account_mode +
+    (d.balance == null ? ' • رصيد غير متحقق' : ' $' + Number(d.balance).toFixed(2));
           var c = d.candles; if (!c.length) throw new Error('لا توجد شموع حالياً');
           var g = cv.getContext('2d'), W = cv.width = cv.clientWidth * 2, H = cv.height = cv.clientHeight * 2, s = W / c.length;
           var hi = Math.max.apply(null, c.map(function (k) { return k.high; })), lo = Math.min.apply(null, c.map(function (k) { return k.low; }));
@@ -727,25 +728,26 @@
         qxDrawTick();
       }
       async function qxOpen() {
-        var box = byId('inBotPlatformBox'); if (!box || !ownerSession) return;
-        serverApiBase = serverApiBase || getShiblApiBase(); if (!serverApiBase) return;
-        var st = await (await fetch(serverApiBase + '/api/bootstrap')).json();
-        if (st.bridge_connected) { await window.connectServer(true); qxShowChart(); return; }
-        if (byId('qxPanel')) return;
-        var p = document.createElement('div'); p.id = 'qxPanel';
-        p.className = 'absolute inset-0 z-20 flex flex-col justify-center gap-3 p-6 bg-obsidian-void';
-        p.innerHTML = '<p class="text-center text-sm font-bold text-gold-bright">تسجيل الدخول إلى Quotex</p>' +
-          ['qxEmail" type="email" placeholder="الإيميل', 'qxPass" type="password" placeholder="كلمة السر'].map(function (a) { return '<input id="' + a + '" dir="ltr" class="w-full h-11 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-silver-bright text-sm">'; }).join('') +
-          '<button type="button" id="qxGo" class="glass-btn btn-emerald-pro h-11 rounded-lg text-sm font-bold">دخول</button><p id="qxMsg" class="text-center text-xs text-lux-muted"></p>';
-        box.appendChild(p); box.scrollIntoView({ block: 'center' });
-        byId('qxGo').onclick = async function () {
-          this.disabled = true; byId('qxMsg').textContent = 'جارٍ الدخول… إذا طُلب رمز التحقق اكتبه في ترمكس';
-          try {
-            var r = await qxCall('/api/quotex/login', { email: byId('qxEmail').value, password: byId('qxPass').value });
-            if (!r.connected) throw new Error(r.message);
-            p.remove(); await window.connectServer(); qxShowChart();
-          } catch (e) { byId('qxMsg').textContent = e.message; this.disabled = false; }
-        };
+        var box = byId('inBotPlatformBox');
+        if (!box || !ownerSession) return;
+
+        // Android: use the existing embedded Quotex WebView.
+        // Never send broker credentials to the SHIBL server.
+        if (window.ShiblHost) {
+          await window.openPlatformInsideBotWindow();
+          return;
+        }
+
+        var p = byId('qxPanel');
+        if (!p) {
+          p = document.createElement('div');
+          p.id = 'qxPanel';
+          p.className = 'absolute inset-0 z-20 flex flex-col justify-center gap-3 p-6 bg-obsidian-void';
+          p.innerHTML =
+            '<p class="text-center text-sm font-bold text-gold-bright">افتح تطبيق SHIBL على أندرويد</p>' +
+            '<p class="text-center text-xs text-lux-muted">تسجيل الدخول يتم داخل نافذة Quotex المدمجة في التطبيق.</p>';
+          box.appendChild(p);
+        }
       }
       setInterval(function () { if (!ownerSession) qxAsked = false; else if (!qxAsked) { qxAsked = true; qxOpen().catch(function () { qxAsked = false; }); } }, 1500);
       async function qxAutoTrade() {
@@ -1050,59 +1052,9 @@
       async function ownerEntryDeviceCheck() {
         var gate = byId('ownerEntryGate');
         if (gate) gate.classList.add('hidden');
-        var base = getShiblApiBase();
-        var urlInput = byId('ownerEntryServerUrl');
-        if (!base && urlInput) urlInput.classList.remove('hidden');
-        if (base) {
-          var recoveryKey = '';
-          try { recoveryKey = localStorage.getItem(OWNER_RECOVERY_KEY) || ''; } catch (e) {}
-          if (recoveryKey) {
-            try {
-              var ownerResume = await fetch(base + '/api/owner/resume', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({device_key: ownerDeviceKey(), recovery_key: recoveryKey})
-              });
-              if (ownerResume.ok) {
-                var ownerData = await ownerResume.json();
-                if (ownerData.role === 'owner' && ownerData.owner_session) {
-                  ownerSession = ownerData.owner_session;
-                  currentUserToken = '';
-                  showOwnerUnlocked();
-                  if (gate) gate.classList.add('hidden');
-                  document.documentElement.classList.remove('owner-gate-pending');
-                  return;
-                }
-              } else {
-                try { localStorage.removeItem(OWNER_RECOVERY_KEY); } catch (e) {}
-              }
-            } catch (e) {
-              // Keep the recovery key if the server is temporarily unreachable.
-            }
-          }
-          try {
-            var resume = await fetch(base + '/api/access/resume', {
-              method: 'POST',
-              headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({device_key: ownerDeviceKey()})
-            });
-            if (resume.ok) {
-              var resumed = await resume.json();
-              if (resumed.role === 'user' && await verifySubscriberToken(resumed.token || '')) {
-                if (gate) gate.classList.add('hidden');
-                try {
-                  var boot = await fetch(base + '/api/bootstrap');
-                  if (boot.ok) applyAccountPayload(await boot.json());
-                } catch (ignored) {}
-              }
-            }
-          } catch (e) {
-            /* Keep the access gate visible when server is unreachable. */
-          }
-        }
-        if (!currentUserToken && gate) gate.classList.remove('hidden');
         document.documentElement.classList.remove('owner-gate-pending');
-      }
+    }
+
       window.submitOwnerEntry = async function () {
         var pinEl=byId('ownerEntryPin'), err=byId('ownerEntryError'), btn=byId('ownerEntrySubmit'), urlEl=byId('ownerEntryServerUrl');
         var pin=pinEl?pinEl.value.trim():'';
@@ -1305,7 +1257,16 @@
           var res = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'omit' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           var data = await res.json();
-          if (!data || data.ok !== true || data.connected !== true) { serverConnected = false; accountSynced = false; syncAllStatusViews(); if (!silent) notify('السيرفر متاح لكن الاتصال بالمنصة غير مؤكد بعد'); return; }
+          if (!data || data.ok !== true) {
+  throw new Error('SHIBL server unavailable');
+}
+serverConnected = true;
+accountSynced = !!(data.account_verified && data.account_ready);
+if (data.connected !== true) {
+  syncAllStatusViews();
+  if (!silent) notify('السيرفر متصل. سجّل الدخول إلى Quotex داخل المنصة المدمجة.');
+  return;
+}
       // Quotex login is performed only in SHIBL's embedded Android WebView.
       // Do not send broker credentials or request a broker login from the backend.
       if (data.bridge_mode === 'pyquotex' && data.bridge_connected === true && data.mode !== accountMode && ownerSession) {
@@ -1370,7 +1331,7 @@
           if (spb) spb.textContent = 'متوقف'; if (sa) sa.textContent = 'تم إيقاف التحليل';
           updateCandleScannerClock(); renderPairChips(); return;
         }
-        if (!currentUserToken && !ownerSession) { notify('يلزم إدخال مفتاح الاشتراك أولاً'); var gate = byId('ownerEntryGate'); if (gate) gate.classList.remove('hidden'); return; }
+        /* SHIBL startup entry lock removed */
         if (!serverApiBase) serverApiBase = getShiblApiBase();
         if (!serverApiBase) { notify('رابط سيرفر شبل غير مضبوط'); return; }
         try {

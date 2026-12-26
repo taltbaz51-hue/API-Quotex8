@@ -30,22 +30,37 @@ public class MainActivity extends Activity {
     private FrameLayout quotexPanel;
     private boolean quotexLoaded = false;
     private boolean quotexWanted = false;
+    private boolean quotexFull = false;
+    private android.widget.TextView statusBar;
+    private View scanLine;
+    private android.animation.ObjectAnimator scanAnim;
+    private android.widget.Button backButton;
 
-    private static final String SHIBL_HOME = "https://appassets.androidplatform.net/assets/index.html";
+    private static final String SHIBL_HOME = "https://shibl-trading.onrender.com/";
     private static final String QUOTEX_HOME = "https://quotex.com/";
 
     /** Exposed to the bundled SHIBL page only (file:///android_asset): places the Quotex window inside its box. */
     // Visual only: show the pair the bot is watching inside the platform. Orders do not depend on this.
     // Only exact pair labels and the pair selector are ever clicked, never trade buttons.
-    private void switchQuotexPair(String symbol) {
-        if (quotexView == null || symbol == null || !symbol.matches("(?i)[a-z]{6}(_otc)?")) return;
-        String name = symbol.substring(0, 3).toUpperCase(java.util.Locale.ROOT) + "/" + symbol.substring(3, 6).toUpperCase(java.util.Locale.ROOT);
+    private String wantedPair = "";
+
+    private void switchQuotexPair(String pairName) {
+        if (pairName == null || pairName.isEmpty() || pairName.length() > 60) return;
+        wantedPair = pairName;
+        trySwitch(pairName, 1);
+    }
+
+    /** Opens the pair selector and clicks the matching row; retries while the platform is still loading. */
+    private void trySwitch(final String pairName, final int attempt) {
+        if (quotexView == null || !pairName.equals(wantedPair)) return; // a newer choice replaces this one
+        boolean otc = pairName.toUpperCase(java.util.Locale.ROOT).contains("(OTC)");
+        String base = pairName.replaceAll("(?i)\\s*\\(OTC\\)", "").trim();
         String script = (
-            "(function(){var T=__T__,OTC=__O__;window.__shiblPair='wait';\n" +
+            "(function(){var T=__T__.toUpperCase(),OTC=__O__;window.__shiblPair='wait';\n" +
             "function seen(e){return e&&e.offsetParent!==null;}\n" +
             "function norm(e){return (e.textContent||'').replace(/\\s+/g,' ').trim().toUpperCase();}\n" +
-            "function find(f){return Array.from(document.querySelectorAll('button,div,span,a,li,td')).filter(function(e){return seen(e)&&e.children.length<3&&f(norm(e));})[0];}\n" +
-            "var open=document.querySelector('.asset-select__button')||find(function(t){return /^[A-Z]{3}\\/[A-Z]{3}( \\(OTC\\))?( \\d+%)?$/.test(t);});\n" +
+            "function all(){return Array.from(document.querySelectorAll('button,div,span,a,li,td')).filter(function(e){return seen(e)&&e.children.length<4;});}\n" +
+            "var open=document.querySelector('.asset-select__button')||all().filter(function(e){return /^[A-Z]{3}\\/[A-Z]{3}( \\(OTC\\))?( \\d+%)?$/.test(norm(e));})[0];\n" +
             "if(!open){window.__shiblPair='fail';return;}\n" +
             "open.click();\n" +
             "setTimeout(function(){\n" +
@@ -53,21 +68,32 @@ public class MainActivity extends Activity {
             "if(box){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(box,T);box.dispatchEvent(new Event('input',{bubbles:true}));}\n" +
             "setTimeout(function(){\n" +
             "var want=T+(OTC?' (OTC)':'');\n" +
-            "var row=find(function(t){return t===want;});\n" +
+            "var row=all().filter(function(e){var t=norm(e);return (t===want||t.indexOf(want+' ')===0)&&(OTC||t.indexOf('(OTC)')<0)&&e!==open;})[0];\n" +
             "if(row){row.click();window.__shiblPair='ok';}else{window.__shiblPair='fail';}\n" +
             "},900);},700);})();\n")
-            .replace("__T__", "'" + name + "'").replace("__O__", String.valueOf(symbol.length() > 6));
+            .replace("__T__", org.json.JSONObject.quote(base)).replace("__O__", String.valueOf(otc));
         quotexView.evaluateJavascript(script, null);
-        quotexView.postDelayed(() -> quotexView.evaluateJavascript("window.__shiblPair", value -> {
-            if (!"\"ok\"".equals(value)) {
-                Toast.makeText(MainActivity.this, "تعذر تبديل الزوج في المنصة: " + name, Toast.LENGTH_SHORT).show();
-            }
-        }), 2500);
+        quotexView.postDelayed(() -> {
+            if (quotexView == null || !pairName.equals(wantedPair)) return;
+            quotexView.evaluateJavascript("window.__shiblPair", value -> {
+                if ("\"ok\"".equals(value)) return;
+                if (attempt < 4) trySwitch(pairName, attempt + 1);
+                else Toast.makeText(MainActivity.this, "تعذر تبديل الزوج في المنصة: " + pairName, Toast.LENGTH_SHORT).show();
+            });
+        }, 2500);
     }
 
     private class HostBridge {
         @JavascriptInterface
         public void switchPair(final String symbol) { runOnUiThread(() -> switchQuotexPair(symbol)); }
+
+        @JavascriptInterface
+        public void status(String text) {
+            runOnUiThread(() -> { if (statusBar != null && text != null && text.length() < 300) statusBar.setText(text); });
+        }
+
+        @JavascriptInterface
+        public void full() { runOnUiThread(() -> openFull()); }
 
         @JavascriptInterface
         public void show() { runOnUiThread(() -> showQuotex()); }
@@ -164,11 +190,22 @@ public class MainActivity extends Activity {
             return true;
         }
 
+        if ("http".equals(uri.getScheme()) && "127.0.0.1".equals(uri.getHost()) && uri.getPort() == 8000) {
+            return false;
+        }
+
         if ("https".equals(uri.getScheme()) &&
             "appassets.androidplatform.net".equals(uri.getHost()) &&
             uri.getPath() != null && uri.getPath().startsWith("/assets/")) {
             return false;
         }
+
+        // Keep the official SHIBL Render service inside the Android WebView.
+        if ("https".equals(uri.getScheme()) &&
+            "shibl-trading.onrender.com".equals(uri.getHost())) {
+            return false;
+        }
+
         return true;
     }
 
@@ -208,9 +245,73 @@ public class MainActivity extends Activity {
         quotexPanel.addView(quotexView, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
+        backButton = new android.widget.Button(this);
+        backButton.setText("العودة إلى البوت");
+        backButton.setVisibility(View.GONE);
+        backButton.setOnClickListener(v -> closeFull());
+        quotexPanel.addView(backButton, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, dp(52)));
+
+        statusBar = new android.widget.TextView(this);
+        statusBar.setTextColor(0xFFFBE7A8);
+        statusBar.setBackgroundColor(0xFF05060A);
+        statusBar.setTextSize(12);
+        statusBar.setGravity(android.view.Gravity.CENTER);
+        statusBar.setVisibility(View.GONE);
+        FrameLayout.LayoutParams bar = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(58));
+        bar.topMargin = dp(52);
+        quotexPanel.addView(statusBar, bar);
+
+        scanLine = new View(this); // golden scanner sweeping right and left
+        scanLine.setBackgroundColor(0xFFF5C443);
+        scanLine.setVisibility(View.GONE);
+        FrameLayout.LayoutParams line = new FrameLayout.LayoutParams(dp(90), dp(3));
+        line.topMargin = dp(110);
+        quotexPanel.addView(scanLine, line);
+
         // Sits on top of the SHIBL page; the page tells us where its platform box is (placeQuotex).
         root.addView(quotexPanel, new FrameLayout.LayoutParams(1, 1));
         quotexPanel.setElevation(20f);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    /** Full-screen platform with a return button. The bot page keeps running underneath. */
+    private void openFull() {
+        showQuotex();
+        quotexFull = true;
+        FrameLayout.LayoutParams view = (FrameLayout.LayoutParams) quotexView.getLayoutParams();
+        view.topMargin = dp(113);
+        quotexView.setLayoutParams(view);
+        backButton.setVisibility(View.VISIBLE);
+        statusBar.setVisibility(View.VISIBLE);
+        scanLine.setVisibility(View.VISIBLE);
+        if (scanAnim != null) scanAnim.cancel();
+        scanAnim = android.animation.ObjectAnimator.ofFloat(scanLine, "translationX",
+            0f, getResources().getDisplayMetrics().widthPixels - dp(90));
+        scanAnim.setDuration(1600);
+        scanAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        scanAnim.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        scanAnim.start();
+        quotexPanel.setLayoutParams(new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        quotexPanel.bringToFront();
+        quotexPanel.setVisibility(View.VISIBLE);
+    }
+
+    private void closeFull() {
+        quotexFull = false;
+        FrameLayout.LayoutParams view = (FrameLayout.LayoutParams) quotexView.getLayoutParams();
+        view.topMargin = 0;
+        quotexView.setLayoutParams(view);
+        backButton.setVisibility(View.GONE);
+        statusBar.setVisibility(View.GONE);
+        scanLine.setVisibility(View.GONE);
+        if (scanAnim != null) scanAnim.cancel();
+        quotexPanel.setVisibility(View.INVISIBLE); // the page places it back in its box
+        CookieManager.getInstance().flush();
     }
 
     private void showQuotex() {
@@ -235,7 +336,7 @@ public class MainActivity extends Activity {
 
     /** Places the native Quotex WebView over the visible SHIBL platform area. */
     private void placeQuotex(double x, double y, double w, double h, boolean visible) {
-        if (quotexPanel == null || root == null) return;
+        if (quotexPanel == null || root == null || quotexFull) return;
 
         if (!quotexWanted || !visible || w < 40 || h < 40) {
             quotexPanel.setVisibility(View.INVISIBLE);
@@ -275,6 +376,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (quotexFull) {
+            if (quotexView.canGoBack()) quotexView.goBack(); else closeFull();
+            return;
+        }
+
         if (quotexWanted && quotexView != null && quotexView.canGoBack()) {
             quotexView.goBack();
             return;
