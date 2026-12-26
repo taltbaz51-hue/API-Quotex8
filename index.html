@@ -1039,7 +1039,6 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
           } catch (e) { byId('qxMsg').textContent = e.message; this.disabled = false; }
         };
       }
-      setInterval(function () { if (!ownerSession) qxAsked = false; else if (!qxAsked) { qxAsked = true; qxOpen().catch(function () { qxAsked = false; }); } }, 1500);
       async function qxAutoTrade() {
         if (qxTrading) return;
         var num = function (id) { return Number((byId(id) || {}).value) || 0; };
@@ -1564,7 +1563,6 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
             } catch (e2) {}
           }
           applyAccountPayload(data);
-          if (!window.__platformAutoShown && data.bridge_connected !== false && navigator.userAgent.indexOf('SHIBL_ANDROID') !== -1) { window.__platformAutoShown = true; window.openPlatformInsideBotWindow(); }
           if (data.bridge_mode === 'pyquotex' && !window.__bridgeRefresh) { window.__bridgeRefresh = setInterval(function () { if (serverConnected && !manualDisconnect) window.connectServer(true); }, 30000); }
           if (!silent) notify(data.bridge_connected ? 'اتصل شبل بالسيرفر وبحساب Quotex عبر الجسر.' : 'اتصل شبل بالسيرفر؛ حساب Quotex غير مربوط ما لم تؤكد المزامنة الفعلية.');
         } catch (err) { serverConnected = false; accountSynced = false; syncAllStatusViews(); scheduleAutoReconnect(); if (!silent) notify('تعذر تأكيد الاتصال بالسيرفر حالياً — جارٍ المحاولة تلقائياً'); }

@@ -32,6 +32,7 @@ from quotex_client import (
     place_order,
     check_result,
     platform_time,
+    live_candle,
 )
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
@@ -222,15 +223,18 @@ def require_admin(x_admin_key: str = Header(default=""), x_owner_session: str = 
 async def access_activate(data: AccessActivateRequest):
     """One entry gate: the owner PIN unlocks the bound owner device; a subscriber key is single-use."""
     device_digest = _owner_device_digest(data.device_key)
+    no_pin = False  # PIN is always required
     try:
         salt_hex, expected = _owner_pin_record().split(":", 1)
         supplied = _owner_pin_hash(data.key.strip(), bytes.fromhex(salt_hex))
         is_owner_key = hmac.compare_digest(supplied, expected)
     except HTTPException:
-        raise
+        if not no_pin:
+            raise
+        is_owner_key = False
     except Exception:
         is_owner_key = False
-    if is_owner_key:
+    if no_pin or is_owner_key:
         bound_device = _owner_device_record()
         if bound_device and not hmac.compare_digest(device_digest, bound_device):
             raise HTTPException(403, "رمز المالك مخصص لجهاز المالك المعتمد فقط")
@@ -642,58 +646,180 @@ _SCAN_FRAMES = (60, 180, 300)
 _want = {"market": None, "frame": None}
 
 
-async def _feed_once():
-    """Pull closed candles from Quotex and store them where the Waker reads them."""
+_open_pairs = {}
+_payouts = {}
+_scan_cursor = {"STANDARD": 0, "OTC": 0}
+_MIN_PAYOUT = 70
+_busy = {}  # pair -> end of its open trade
+_blocked = {}  # pair -> time until which it stays excluded after the platform failed it
+
+
+def _block(pair, seconds=600):
     import time as _t
-    limit = max(1, min(12, int(os.getenv("SHIBL_SCAN_LIMIT", "6") or 6)))
-    for category in ((_want["market"],) if _want["market"] else ("STANDARD", "OTC")):
-        assets = [a for a in await get_assets(category) if a.get("is_open")][:limit]
-        for asset in assets:
+    _blocked[pair] = _t.time() + seconds
+    for pairs in _open_pairs.values():
+        if pair in pairs:
+            pairs.remove(pair)
+
+
+def _tradable(asset):
+    """Open on the platform right now, paying at least 70% and not failing."""
+    import time as _t
+    if _blocked.get(normalize_symbol(asset["symbol"]), 0) > _t.time():
+        return False
+    return bool(asset.get("is_open")) and (asset.get("payout") or 0) >= _MIN_PAYOUT
+
+
+_names = {}
+_closed_pairs = {}
+
+
+async def _clock_offset():
+    """Platform clock minus phone clock, in seconds."""
+    import time as _t
+    value = await platform_time()
+    return value - _t.time() if value else 0.0
+
+
+_feed_lock = asyncio.Lock()
+
+
+async def _feed_pair(pair, category, frame):
+    async with _feed_lock:
+        await _load_pair(pair, category, frame)
+
+
+async def _load_pair(pair, category, frame):
+    """Store the closed candles of one pair, once per new candle."""
+    import time as _t
+    now = _t.time() + await _clock_offset()
+    cached = _bridge_market_cache.get((pair, frame))
+    if cached and cached["latest_closed_at"] >= now // frame * frame:
+        cached["received_at"] = _t.time()
+        return
+    rows = await get_candles(pair, frame)
+    now = _t.time() + await _clock_offset()
+    rows = [r for r in rows if r["time"] + frame <= now]  # closed candles only
+    if len(rows) < 30 or now - (rows[-1]["time"] + frame) > 3 * frame:
+        _block(pair)  # listed but no usable or current candles
+        return
+    shaped = [{"open": r["open"], "high": r["high"], "low": r["low"],
+               "close": r["close"], "timestamp": r["time"], "isOpen": False}
+              for r in rows[-200:]]
+    try:
+        candles = _validate_bridge_candles(shaped)
+    except ValueError:
+        return
+    _bridge_market_cache[(pair, frame)] = {
+        "pair": pair, "market": category, "frame": frame, "candles": candles,
+        "higher_timeframe_candles": [], "received_at": _t.time(),
+        "latest_closed_at": datetime.fromisoformat(candles[-1]["timestamp"]).timestamp() + frame,
+        "source": "quotex_pyquotex", "trusted_source": False,
+        "price_match_verified": False, "asset_open": True,
+    }
+    await asyncio.sleep(0.2)  # be gentle with Quotex
+
+
+async def _feed_focus():
+    """The watched pair goes first so its analysis is ready when the candle opens."""
+    key, pair = _focus["key"], _focus["pair"]
+    if key and pair in _open_pairs.get(key[0], []):
+        await _feed_pair(pair, key[0], key[1])
+
+
+async def _feed_once():
+    """Refresh Quotex eligibility continuously and rotate candle scans across all eligible pairs."""
+    limit = max(1, min(12, int(os.getenv("SHIBL_SCAN_LIMIT", "12") or 12)))
+    categories = ((_want["market"],) if _want["market"] else ("STANDARD", "OTC"))
+    for category in categories:
+        every = await get_assets(category)
+
+        # Rebuild this market's live catalog every cycle. Closed pairs and payouts below
+        # the threshold disappear immediately instead of lingering in a stale cache.
+        suffix_is_otc = category == "OTC"
+        for old_pair in list(_payouts):
+            if old_pair.endswith("_otc") == suffix_is_otc:
+                _payouts.pop(old_pair, None)
+                _names.pop(old_pair, None)
+
+        _closed_pairs[category] = []
+        assets = []
+        seen = set()
+        for asset in every:
+            try:
+                pair = normalize_symbol(asset["symbol"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if pair in seen or pair != asset["symbol"] or not _tradable(asset):
+                continue
+            seen.add(pair)
+            assets.append(asset)
+            _names[pair] = asset.get("name") or pair
+            _payouts[pair] = int(asset.get("payout") or 0)
+
+        assets.sort(key=lambda a: -(a.get("payout") or 0))
+        eligible_pairs = [normalize_symbol(a["symbol"]) for a in assets]
+        _open_pairs[category] = eligible_pairs
+
+        # If the focused pair just closed or fell below 70%, stop focusing it now.
+        if _focus.get("key") and _focus["key"][0] == category and _focus.get("pair") not in eligible_pairs:
+            _focus.update(pair=eligible_pairs[0] if eligible_pairs else None,
+                          last=None, missed=0, since=time.time() + await _clock_offset())
+
+        if not assets:
+            _scan_cursor[category] = 0
+            continue
+
+        # Rotate through the complete eligible catalog so pairs beyond the first batch
+        # also receive fresh candles; keep the current focus in the batch when possible.
+        cursor = _scan_cursor.get(category, 0) % len(assets)
+        batch = assets[cursor:cursor + limit]
+        if len(batch) < min(limit, len(assets)):
+            batch += assets[:limit - len(batch)]
+        _scan_cursor[category] = (cursor + len(batch)) % len(assets)
+        focus_key = _focus.get("key")
+        focused = _focus.get("pair") if focus_key and focus_key[0] == category else None
+        if focused and focused in eligible_pairs and all(normalize_symbol(a["symbol"]) != focused for a in batch):
+            batch[-1] = next(a for a in assets if normalize_symbol(a["symbol"]) == focused)
+
+        for asset in batch:
             pair = normalize_symbol(asset["symbol"])
             for frame in (sorted({_want["frame"], 300}) if _want["frame"] else _SCAN_FRAMES):
-                rows = await get_candles(pair, frame)
-                now = _t.time()
-                # drop the still-forming candle
-                rows = [r for r in rows if r["time"] + frame <= now + 1]
-                if len(rows) < 30:
-                    continue
-                shaped = [{"open": r["open"], "high": r["high"], "low": r["low"],
-                           "close": r["close"], "timestamp": r["time"], "isOpen": False}
-                          for r in rows[-200:]]
                 try:
-                    candles = _validate_bridge_candles(shaped)
-                except ValueError:
-                    continue
-                latest_closed_at = datetime.fromisoformat(candles[-1]["timestamp"]).timestamp() + frame
-                _bridge_market_cache[(pair, frame)] = {
-                    "pair": pair, "market": category, "frame": frame, "candles": candles,
-                    "higher_timeframe_candles": [], "received_at": now,
-                    "latest_closed_at": latest_closed_at, "source": "quotex_pyquotex",
-                    "trusted_source": True, "price_match_verified": True, "asset_open": True,
-                }
-                await asyncio.sleep(0.4)  # be gentle with Quotex
+                    await _feed_pair(pair, category, frame)
+                except Exception as exc:
+                    _feeder["last_error"] = type(exc).__name__
+        await _feed_focus()
 
 
 async def _feeder_loop():
-    backoff = 5
+    backoff = 2
+    failures = 0
     while True:
         try:
             if not connection_status()["connected"]:
                 ok, msg = await connect_account(connection_state.get("account_type") or "PRACTICE")
                 if not ok:
                     _feeder["last_error"] = msg
-                    await asyncio.sleep(min(120, backoff)); backoff = min(120, backoff * 2)
+                    await asyncio.sleep(backoff); backoff = min(120, backoff * 2)
                     continue
             await _feed_once()
             _feeder["last_cycle"] = datetime.now(timezone.utc).isoformat()
             _feeder["last_error"] = None
-            backoff = 5
-            await asyncio.sleep(5)
+            backoff, failures = 2, 0
+            await asyncio.sleep(1)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
             _feeder["last_error"] = type(exc).__name__
-            await asyncio.sleep(min(120, backoff)); backoff = min(120, backoff * 2)
+            failures += 1
+            if failures >= 3:  # the socket is probably dead: log in again
+                failures = 0
+                try:
+                    await close_client()
+                except Exception:
+                    pass
+            await asyncio.sleep(backoff); backoff = min(120, backoff * 2)
 
 
 async def _bridge_connect_and_feed(account_type: str):
@@ -1036,53 +1162,198 @@ async def demo_order(order: dict, user: dict = Depends(current_user), x_admin_ke
 
 @app.post("/api/quotex/login", dependencies=[Depends(require_admin)])
 async def quotex_login(data: dict):
-    email, password = str(data.get("email", "")).strip(), str(data.get("password", ""))
-    if not email or not password:
-        raise HTTPException(400, "أدخل الإيميل وكلمة السر")
-    await close_client()
-    # memory only: never written to .env
-    os.environ.update(SHIBL_QUOTEX_MODE="pyquotex", QUOTEX_EMAIL=email, QUOTEX_PASSWORD=password)
-    ok, msg = await _bridge_connect_and_feed("PRACTICE")
-    return {"connected": ok, "message": msg}
+    raise HTTPException(
+        status_code=503,
+        detail="تسجيل الدخول المباشر معطل. افتح Quotex من المتصفح الرسمي."
+    )
 
+
+
+@app.get("/api/owner/chart", dependencies=[Depends(require_admin)])
+async def owner_chart(pair: str, market: str, period: int = 60):
+    """Read-only chart from received bridge candles; never verifies the broker account."""
+    import time
+
+    market = market.strip().upper()
+    try:
+        normalized = normalize_symbol(pair)
+    except ValueError:  # nothing chosen yet, or a display name: show an open pair
+        normalized = _focus["pair"] or next(iter(_open_pairs.get(market, [])), None)
+    if not normalized:
+        raise HTTPException(503, "جارٍ جلب أزواج المنصة المفتوحة…")
+
+    if market not in ("STANDARD", "OTC"):
+        raise HTTPException(422, "نوع السوق غير صالح")
+
+    if not 1 <= period <= 86400:
+        raise HTTPException(422, "الفترة الزمنية غير صالحة")
+
+    item = _bridge_market_cache.get((normalized, period))
+    if connection_status()["connected"] and market in _open_pairs:  # keeps a viewed pair fresh
+        try:
+            await _feed_pair(normalized, market, period)
+        except Exception as exc:
+            _feeder["last_error"] = f"{type(exc).__name__}: {exc}"
+        item = _bridge_market_cache.get((normalized, period))
+    if not item:
+        raise HTTPException(503, "لا توجد شموع مستلمة لهذا الزوج والفترة من الجسر")
+
+    now = time.time()
+    received_age = now - item.get("received_at", 0)
+    candle_age = now - item.get("latest_closed_at", 0)
+
+    if received_age < -5 or received_age > _BRIDGE_MAX_AGE_SECONDS:
+        raise HTTPException(503, "بيانات الجسر قديمة؛ انتظر وصول بيانات جديدة")
+
+    if candle_age < -5 or candle_age > period + 90:
+        raise HTTPException(503, "آخر شمعة قديمة؛ لا يمكن عرضها كبيانات حديثة")
+
+    if item.get("market") != market:
+        raise HTTPException(409, "السوق المطلوب لا يطابق سوق بيانات الجسر")
+
+    candles = item.get("candles")
+    if not isinstance(candles, list) or not candles:
+        raise HTTPException(503, "لا توجد شموع صالحة للعرض")
+
+    live = await live_candle(normalized, period)
+    if live:
+        candles = candles + [live]
+    return {
+        "ok": True,
+        "pair": normalized,
+        "market": market,
+        "candles": candles,
+        "account_mode": "UNVERIFIED",
+        "balance": None,
+        "connected": False,
+        "account_verified": False,
+        "read_only": True,
+        "market_data_ready": False,
+        "market_data_received_unverified": True,
+        "source": item.get("source", "external_bridge"),
+    }
 
 _focus = {"key": None, "pair": None, "last": None, "missed": 0}
 
 
+_ENTRY_WINDOW = 15  # seconds after a candle opens: full-frame entry
+_MIN_SCORE = 70
+_MIN_LEFT = 20  # no entry in the last seconds of a candle
+_MIN_DURATION = 30  # shortest late entry (OTC only), seconds
+
+
+async def _in_wick(pair, frame, sig, now):
+    """Live price pulled back against the signal, i.e. inside the forming candle's wick."""
+    try:
+        live = (await get_candles(pair, frame))[-1]
+        if live["time"] != now // frame * frame:
+            return False
+        pull = (live["open"] - live["close"]) if sig["bias"] == "CALL" else (live["close"] - live["open"])
+        return pull >= 0.15 * sig["atr"]
+    except Exception:
+        return False
+
+
 @app.get("/api/owner/auto/signal", dependencies=[Depends(require_admin)])
-async def owner_auto_signal(market: str = "OTC", frame: int = 60):
-    """Waker focus: watch one pair, move on after 3 closed candles without a setup."""
+async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = "", fresh: int = 0):
+    """Watch one pair; move to the next after 3 closed candles without a setup."""
     import time
     market = market.upper()
     _want.update(market=market, frame=frame)
     if _focus["key"] != (market, frame):
         _focus.update(key=(market, frame), pair=None, last=None, missed=0)
-    now, found = time.time(), {}
-    for (pair, cached), item in list(_bridge_market_cache.items()):
-        age = now - item.get("latest_closed_at", 0)
-        if cached != frame or item.get("market") != market or item.get("source") != "quotex_pyquotex" or not -5 <= age <= frame + 90:
-            continue
+    pairs = _open_pairs.get(market, [])
+    now = time.time() + await _clock_offset()
+    if _focus.get("pair") not in pairs:
+        _focus.update(pair=pairs[0] if pairs else None, last=None, missed=0, since=now)
+    if fresh:  # a new run starts on the best-paying open pair
+        _focus.update(pair=None, traded=False)
+    if pick in pairs:
+        _focus.update(pair=pick, last=None, missed=0, since=now)
+    if pairs and _focus["pair"] not in pairs:
+        _focus.update(pair=pairs[0], last=None, missed=0, since=now)
+    pair, signal, score = _focus["pair"], None, None
+
+    def scout(skip):
+        """Best-scoring other pair from the candles already loaded."""
+        ranked = []
+        for other in pairs:
+            item = _bridge_market_cache.get((other, frame))
+            if other == skip or not item or item.get("market") != market or not 0 <= now - item["latest_closed_at"] < frame:
+                continue
+            try:
+                found = analyze_waker_block(other, frame, item["candles"])
+            except (ValueError, TypeError):
+                continue
+            ranked.append((found.get("score", 0), _payouts.get(other) or 0, other, found.get("bias")))
+        _focus["ranked"] = sorted(ranked, key=lambda r: r[:2], reverse=True)[:6]
+        return max(ranked, key=lambda r: r[:2]) if ranked else None
+
+    # 3 candles without a trade: go where the second engine points
+    if pairs and (_focus.pop("traded", False) or now - _focus.get("since", now) >= 3 * frame):
+        ahead = scout(pair)
+        pair = ahead[2] if ahead else pairs[(pairs.index(pair) + 1) % len(pairs)] if pair in pairs else pairs[0]
+        _focus.update(pair=pair, since=now)
+    def analyse(symbol):
+        item = _bridge_market_cache.get((symbol, frame))
+        if not item or item.get("market") != market:
+            return None, None
+        age = now - item["latest_closed_at"]
+        higher = _bridge_market_cache.get((symbol, 300)) if frame < 300 else None
         try:
-            higher = _bridge_market_cache.get((pair, 300)) if frame < 300 else None
-            sig = analyze_waker_block(pair, frame, item["candles"], higher_timeframe_candles=higher["candles"] if higher else None)
+            sig = analyze_waker_block(symbol, frame, item["candles"], higher_timeframe_candles=higher["candles"] if higher else None)
         except (ValueError, TypeError):
-            continue
-        found[pair] = {**sig, "pair": pair, "candle_ts": item["latest_closed_at"], "age": age}
-    pairs = sorted(found)
-    if pairs and _focus["pair"] not in found and (_focus["pair"] is None or now - (_focus["last"] or 0) > 4 * frame):
-        _focus.update(pair=max(pairs, key=lambda p: found[p].get("score", 0)), last=None, missed=0)
-    signal, current = None, found.get(_focus["pair"])
-    if current:
-        if current.get("userEligible") is True and current.get("score", 0) >= 69 and current["age"] <= 45:
-            signal = current
-            _focus.update(last=current["candle_ts"], missed=0)
-        else:
-            _focus["last"], _focus["missed"], rotate = _advance_waker_focus(current, _focus["last"], _focus["missed"], frame)
-            if rotate:
-                later = [p for p in pairs if p > _focus["pair"]]
-                _focus.update(pair=(later or pairs)[0], last=None, missed=0)
-    return {"signal": signal, "focus": _focus["pair"], "missed": _focus["missed"],
-            "scanned": len(found), "error": _feeder["last_error"]}
+            return None, age
+        return {**sig, "pair": symbol, "candle_ts": item["latest_closed_at"], "age": age}, age
+
+    sig, age = analyse(pair)
+    # Switch immediately when another eligible pair has a materially stronger setup.
+    if not pick:
+        ahead = scout(pair)
+        current_score = float(sig.get("score", 0) or 0) if sig else 0
+        if ahead and ahead[0] >= 85 and ahead[0] >= current_score + 8:
+            pair = ahead[2]
+            _focus.update(pair=pair, since=now, missed=0)
+            sig, age = analyse(pair)
+    if pair and (age is None or age >= frame) and connection_status()["connected"]:
+        try:
+            await asyncio.wait_for(_feed_pair(pair, market, frame), 8)
+        except Exception as exc:
+            _feeder["last_error"] = type(exc).__name__
+        sig, age = analyse(pair)
+    live_sig = None
+    forming = await live_candle(pair, frame) if sig and -5 <= age < frame else None
+    if forming:
+        rows = _bridge_market_cache[(pair, frame)]["candles"] + [forming]
+        try:
+            live_sig = analyze_waker_block(pair, frame, rows)
+        except (ValueError, TypeError):
+            live_sig = None
+    if sig and -5 <= age < frame:
+        if live_sig:
+            sig = {**sig, **live_sig, "candle_ts": sig["candle_ts"], "age": age}
+        score = sig.get("score", 0)
+        good = sig.get("userEligible") is True and score >= _MIN_SCORE
+        # wait for the pullback once; if it did not come and the next candle still qualifies, enter
+        waited = _focus.get("waited")
+        wait = sig.get("entryType") == "WICK" and not (waited and waited[0] == pair and sig["candle_ts"] - waited[1] == frame)
+        if good and wait:
+            _focus["waited"] = (pair, sig["candle_ts"])
+        ready = good and not wait and age <= _ENTRY_WINDOW
+        if good and wait and frame - age >= _MIN_DURATION:
+            ready = await _in_wick(pair, frame, sig, now)
+        if good and live_sig and frame - age >= _MIN_LEFT:
+            ready = True  # strong on the live candle: enter now, even mid-candle
+        if ready:
+            signal = sig
+    ahead = scout(_focus["pair"])
+    return {"top": [[r[2], r[0], r[3]] for r in _focus.get("ranked", [])],
+            "next": {"pair": ahead[2], "score": ahead[0], "payout": ahead[1], "bias": ahead[3]} if ahead else None,
+            "signal": signal, "focus": _focus["pair"], "score": score, "bias": sig.get("bias") if sig else None,
+            "missed": min(3, int((now - _focus.get("since", now)) // frame)),
+            "payouts": {p: _payouts.get(p) for p in pairs},
+            "names": {p: _names.get(p) for p in pairs},
+            "pairs": pairs, "scanned": len(pairs), "error": _feeder["last_error"]}
 
 
 @app.post("/api/owner/auto/result", dependencies=[Depends(require_admin)])
@@ -1102,11 +1373,48 @@ async def owner_auto_order(order: dict):
     if mode == "REAL" and not (real_allowed() and order.get("confirm_real") is True):
         raise HTTPException(403, "الحساب الحقيقي يحتاج تأكيد المالك")
     try:
+        import time
+        frame = int(order.get("duration"))
+        if frame not in ALLOWED_PERIODS:
+            raise ValueError("فريم التداول غير مدعوم")
+        pair = normalize_symbol(order.get("pair"))
+        if pair != _focus["pair"]:
+            return {"ok": False, "skipped": True}  # not the pair that was analysed
+        category = "OTC" if pair.endswith("_otc") else "STANDARD"
+        if not any(_tradable(a) and normalize_symbol(a["symbol"]) == pair for a in await get_assets(category)):
+            return {"ok": False, "skipped": True}  # pair is closed
+        if _busy.get(pair, 0) > time.time():
+            return {"ok": False, "skipped": True}  # never two open trades on one pair
         before = (await get_account())["balance"]
-        _focus.update(last=None, missed=0)
-        info = await place_order(order.get("pair"), order.get("direction"), order.get("amount"), order.get("duration"))
-        return {"ok": True, "before": before, "id": info.get("id")}
+        elapsed = (time.time() + await _clock_offset()) % frame
+        otc = str(order.get("pair", "")).lower().endswith("_otc")
+        late = elapsed > _ENTRY_WINDOW + 3
+        score = float(order.get("score", 0) or 0)
+        if late and frame - elapsed < _MIN_LEFT - 3 and score < 95:
+            return {"ok": False, "skipped": True}  # only exceptional >=95% setups may enter late
+        if frame in (60, 120):
+            # Strict fixed expiry for 1M and 2M. Only a rare, exceptional signal
+            # (>= 95%) may align expiry with the remaining candle when it is shorter.
+            remaining = max(1, int(__import__("math").ceil(frame - elapsed)))
+            duration = remaining if score >= 95 and remaining < frame else frame
+        else:
+            # Longer analysis frames use the remaining time in the current candle,
+            # clamped to Quotex's supported expiry range.
+            duration = max(5, min(frame, int(__import__("math").ceil(frame - elapsed))))
+        print("ORDER SENT:", order.get("pair"), order.get("direction"), duration, flush=True)
+        try:
+            info = await place_order(order.get("pair"), order.get("direction"), order.get("amount"), duration)
+        except (RuntimeError, TimeoutError):  # refused or no answer: this pair is not tradable
+            _block(pair, 86400)
+            await asyncio.sleep(2)
+            if (await get_account())["balance"] < before - float(order.get("amount")) / 2:
+                raise  # money left the account: the trade may be open, so stop and check
+            return {"ok": False, "skipped": True}  # keep running on another pair
+        _focus["since"] = time.time() + await _clock_offset()  # stay: 3 new candles
+        _busy[pair] = time.time() + duration
+        return {"ok": True, "before": before, "id": info.get("id"), "duration": duration}
     except Exception as exc:
+        print("ORDER ERROR:", repr(exc), flush=True)
         raise HTTPException(502, str(exc))
 
 

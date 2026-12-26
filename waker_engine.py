@@ -125,3 +125,52 @@ def analyze_waker_block(pair, frame, raw_candles, history=None, higher_timeframe
 def create_learning_record(signal,outcome):
     if outcome not in ('win','loss') or not isinstance(signal.get('checks'),list):raise ValueError('Invalid Waker learning record')
     return {'outcome':outcome,'checks':{c['key']:{'passed':bool(c['passed'])} for c in signal['checks']},'timestamp':int(__import__('time').time()*1000),'pair':signal.get('pair'),'frame':signal.get('frame')}
+
+# ---- v56 strategies: well-known indicators confirm the Waker signal ----
+_waker_only = analyze_waker_block
+_LOOKBACK = 120
+
+
+def _ema_series(values, n):
+    k, v, out = 2 / (n + 1), values[0], []
+    for x in values:
+        v = x * k + v * (1 - k)
+        out.append(v)
+    return out
+
+
+def _votes(candles):
+    """Each strategy says CALL, PUT, or nothing (None)."""
+    close = [float(c["close"]) for c in candles]
+    high = [float(c["high"]) for c in candles]
+    low = [float(c["low"]) for c in candles]
+    side = lambda up, down: "CALL" if up else "PUT" if down else None
+    fast, slow = _ema_series(close, 9), _ema_series(close, 21)
+    macd = [a - b for a, b in zip(_ema_series(close, 12), _ema_series(close, 26))]
+    signal = _ema_series(macd, 9)
+    rsi = _rsi(close)
+    mid = sum(close[-20:]) / len(close[-20:])
+    dev = (sum((x - mid) ** 2 for x in close[-20:]) / len(close[-20:])) ** 0.5
+    top, bottom = max(high[-14:]), min(low[-14:])
+    stoch = 100 * (close[-1] - bottom) / ((top - bottom) or 1)
+    trend = sum(close[-50:]) / len(close[-50:])
+    return {
+        "EMA 9/21": side(fast[-1] > slow[-1], fast[-1] < slow[-1]),
+        "MACD": side(macd[-1] > signal[-1], macd[-1] < signal[-1]),
+        "RSI": side(50 < rsi < 70, 30 < rsi < 50),
+        "Bollinger": side(mid < close[-1] < mid + 2 * dev, mid - 2 * dev < close[-1] < mid),
+        "Stochastic": side(50 < stoch < 80, 20 < stoch < 50),
+        "SMA 50": side(close[-1] > trend, close[-1] < trend),
+    }
+
+
+def analyze_waker_block(pair, frame, raw_candles, history=None, higher_timeframe_candles=None):
+    candles = raw_candles[-_LOOKBACK:] if isinstance(raw_candles, list) else raw_candles
+    result = _waker_only(pair, frame, candles, history, higher_timeframe_candles)
+    votes = _votes(candles)
+    agree = sum(v == result["bias"] for v in votes.values())
+    score = round(0.6 * result["score"] + 0.4 * 100 * agree / len(votes))
+    # stricter than before: Waker itself must pass AND at least 4 of the 6 must agree
+    ok = bool(result["userEligible"]) and agree >= 4
+    result.update(score=score, qualified=ok, userEligible=ok, strategies=votes, agreed=agree)
+    return result

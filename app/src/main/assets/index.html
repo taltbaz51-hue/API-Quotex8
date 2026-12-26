@@ -749,7 +749,6 @@
           box.appendChild(p);
         }
       }
-      setInterval(function () { if (!ownerSession) qxAsked = false; else if (!qxAsked) { qxAsked = true; qxOpen().catch(function () { qxAsked = false; }); } }, 1500);
       async function qxAutoTrade() {
         if (qxTrading) return;
         var num = function (id) { return Number((byId(id) || {}).value) || 0; };

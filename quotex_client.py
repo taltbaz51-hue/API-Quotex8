@@ -84,6 +84,8 @@ _c = None
 _mode = None
 _lock = asyncio.Lock()
 
+CLOCK_SKEW = 2  # seconds SHIBL's clock is moved ahead, as tuned by the owner
+
 def bridge_enabled() -> bool:
     return os.getenv("SHIBL_QUOTEX_MODE", "").strip().lower() == "pyquotex"
 
@@ -133,6 +135,35 @@ async def get_account():
         return await _off["get_account"]()
     return {"balance": await _w(_need().get_balance()), "account_mode": _mode}
 
+def _payout(row):
+    """Profit percent from the platform's instrument row (1 minute, else general), or None."""
+    for index in (-8, 5):
+        try:
+            value = float(row[index])
+        except (IndexError, KeyError, TypeError, ValueError):
+            continue
+        if 0 < value <= 100:
+            return int(value)
+    return None
+
+_streams = set()
+
+async def live_candle(symbol, period):
+    """Forming candle built from the platform's real-time ticks, or None if unavailable."""
+    if not bridge_enabled() or _c is None:
+        return None
+    pair, period = normalize_symbol(symbol), int(period)
+    try:
+        if (id(_c), pair) not in _streams:
+            await _w(_c.start_candles_stream(pair, period), 5)
+            _streams.add((id(_c), pair))
+        ticks = await _w(_c.get_realtime_price(pair), 3) or []
+        last = float(ticks[-1]["time"])
+        prices = [float(t["price"]) for t in ticks if float(t["time"]) >= last // period * period]
+        return {"open": prices[0], "high": max(prices), "low": min(prices), "close": prices[-1]}
+    except Exception:
+        return None
+
 async def get_assets(market="STANDARD"):
     if not bridge_enabled():
         return await _off["get_assets"](market)
@@ -146,8 +177,8 @@ async def get_assets(market="STANDARD"):
         code, name = row[0], row[-1]
         if code.lower().endswith("_otc") != (category == "OTC"):
             continue
-        _, info = await _w(c.check_asset_open(code))
-        out.append({"symbol": code, "name": name, "is_open": bool(info and info[-1])})
+        row, info = await _w(c.check_asset_open(code))
+        out.append({"symbol": code, "name": name, "is_open": bool(info and info[-1]), "payout": _payout(row)})
     return sorted(out, key=lambda a: not a["is_open"])
 
 async def get_candles(symbol, period=60):
@@ -197,7 +228,9 @@ async def place_order(symbol, direction, amount, duration):
         raise ValueError("طلب صفقة غير صالح")
     if _mode == "REAL" and not real_allowed():
         raise ValueError("REAL مقفول")
-    ok, info = await _w(_need().buy(amount, normalize_symbol(symbol), side, duration))
+    pair, buy = normalize_symbol(symbol), _need().buy
+    print("BUY:", pair, side, duration, flush=True)
+    ok, info = await _w(buy(amount, pair, side, duration))
     if not ok:
         raise RuntimeError(f"رفض Quotex الصفقة: {info}")
     return info
@@ -221,8 +254,10 @@ async def platform_time():
     for read in (lambda: _c.get_server_time(), lambda: _c.api.timesync.server_timestamp):
         try:
             value = float(await _w(read(), 5))
-            if abs(value - time.time()) < 86400:
-                return value
+            offset = value - time.time()
+            if abs(offset) < 86400:
+                # some sources are shifted by a time zone; keep only the real clock drift
+                return time.time() + offset - round(offset / 900) * 900 + CLOCK_SKEW
         except Exception:
             continue
     return None
