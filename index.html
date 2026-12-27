@@ -719,15 +719,34 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
       function syncAllStatusViews() {
         var d = I18N[currentLang], isLive = accountMode === 'LIVE';
         var dot = byId('connectionDot'), pt = byId('connectionPillText'), sp = byId('srvStatePill'), mp = byId('srvModePill'), syp = byId('srvSyncPill'), st = byId('serverAccountSummaryTag'), mh = byId('modeHeaderTag'), pb = byId('platConnBadge'), pld = byId('platLiveDot');
+        var accountLabel = accountSynced
+          ? (currentLang === 'ar' ? 'حساب Quotex متصل (' + accountMode + ')' : 'Quotex account connected (' + accountMode + ')')
+          : (currentLang === 'ar' ? 'حساب Quotex غير متصل' : 'Quotex account disconnected');
+
         if (dot) { dot.classList.toggle('bg-profit-green', serverConnected); dot.classList.toggle('bg-loss-red', !serverConnected); }
         if (pld) { pld.classList.toggle('bg-profit-green', serverConnected); pld.classList.toggle('bg-gold-pure', !serverConnected); }
-        if (pt) { pt.textContent = serverConnected ? d.connected : d.disconnected; pt.className = 'font-label text-[11px] font-bold ' + (serverConnected ? 'text-profit-green' : 'text-loss-red'); }
+
+        if (pt) {
+          pt.textContent = !serverConnected ? d.disconnected : (accountSynced
+            ? (currentLang === 'ar' ? 'السيرفر والحساب متصلان' : 'Server & account connected')
+            : (currentLang === 'ar' ? 'السيرفر يعمل • حساب Quotex غير متصل' : 'Server online • Quotex account disconnected'));
+          pt.className = 'font-label text-[11px] font-bold ' + (!serverConnected ? 'text-loss-red' : (accountSynced ? 'text-profit-green' : 'text-gold-bright'));
+        }
+
         if (sp) { sp.textContent = serverConnected ? d.connected : d.disconnected; sp.className = 'font-label text-xs font-bold ' + (serverConnected ? 'text-profit-green' : 'text-loss-red'); }
         if (mp) { mp.textContent = accountMode; mp.className = 'font-mono text-xs font-bold ' + (isLive ? 'text-profit-green' : 'text-gold-bright'); }
         if (mh) { mh.textContent = accountMode; mh.className = isLive ? 'px-2 py-0.5 rounded bg-profit-green/20 border border-profit-green/60 font-mono text-[10px] font-bold text-profit-green' : 'px-2 py-0.5 rounded bg-silver-pure/20 border border-silver-pure/50 font-mono text-[10px] font-bold text-silver-bright'; }
         if (syp) { syp.textContent = accountSynced ? d.syncedShort : d.notSyncedShort; syp.className = 'font-label text-xs font-bold ' + (accountSynced ? 'text-profit-green' : 'text-loss-red'); }
-        if (pb) { pb.textContent = accountSynced ? ((currentLang === 'ar' ? 'متصل' : 'LIVE') + ' (' + accountMode + ')') : (serverConnected ? (d.connected + ' • ' + d.notSyncedShort) : d.disconnected); pb.className = 'px-2 py-0.5 rounded bg-obsidian-void text-[10px] ' + (accountSynced ? 'text-profit-green' : 'text-loss-red'); }
-        if (st) { st.textContent = (serverConnected ? 'ONLINE' : 'OFFLINE') + ' • ' + accountMode; st.className = serverConnected ? 'px-2.5 py-1 rounded-full bg-profit-green/15 border border-profit-green/50 font-mono text-[10px] font-bold text-profit-green' : 'px-2.5 py-1 rounded-full bg-loss-red/15 border border-loss-red/40 font-mono text-[10px] font-bold text-loss-red'; }
+        if (pb) { pb.textContent = serverConnected ? accountLabel : d.disconnected; pb.className = 'px-2 py-0.5 rounded bg-obsidian-void text-[10px] ' + (accountSynced ? 'text-profit-green' : 'text-loss-red'); }
+
+        if (st) {
+          st.textContent = (serverConnected ? 'SERVER ONLINE' : 'SERVER OFFLINE') + ' • ' + (accountSynced ? 'ACCOUNT CONNECTED' : 'ACCOUNT DISCONNECTED') + ' • ' + accountMode;
+          st.className = !serverConnected
+            ? 'px-2.5 py-1 rounded-full bg-loss-red/15 border border-loss-red/40 font-mono text-[10px] font-bold text-loss-red'
+            : (accountSynced
+              ? 'px-2.5 py-1 rounded-full bg-profit-green/15 border border-profit-green/50 font-mono text-[10px] font-bold text-profit-green'
+              : 'px-2.5 py-1 rounded-full bg-gold-pure/10 border border-gold-pure/40 font-mono text-[10px] font-bold text-gold-bright');
+        }
       }
 
       function updateSavedLinksBadge(has) { var b = byId('savedLinksBadge'); if (!b) return; b.textContent = has ? 'محفوظ نهائياً على جهازك' : 'غير محفوظ'; b.className = 'font-mono text-[10px] ' + (has ? 'text-profit-green' : 'text-lux-muted'); }
@@ -858,21 +877,60 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
       }
 
       function getServerManagedPlatformUrl() { if (serverApiBase && ownerSession) return serverApiBase + '/browser/'; return ''; }
-      var platRectTimer = null, platRaf = 0;
+      var platRectTimer = null, platRaf = 0, platRectObserver = null, platTrackingStarted = false;
       function platReportRect() {
-        var host = window.ShiblHost; if (!host) return;
-        var box = byId('inBotPlatformBox'); if (!box) return;
+        var host = window.ShiblHost;
+        if (!host) return;
+
+        var box = byId('inBotPlatformBox');
+        if (!box) { try { host.hide(); } catch (e) {} return; }
+
         var r = box.getBoundingClientRect();
-        var vh = window.innerHeight - 76; // keep clear of the bottom navigation dock
-        var visible = r.width > 0 && r.height > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= vh + 2 && r.right <= window.innerWidth + 2;
-        try { host.place(r.left, r.top, r.width, r.height, visible); } catch (e) {}
+        var expanded = box.classList.contains('fixed');
+        var vw = window.innerWidth || document.documentElement.clientWidth;
+        var vh = expanded ? window.innerHeight : Math.max(0, window.innerHeight - 76);
+
+        var left = Math.max(0, r.left);
+        var top = Math.max(0, r.top);
+        var right = Math.min(vw, r.right);
+        var bottom = Math.min(vh, r.bottom);
+        var width = Math.max(0, right - left);
+        var height = Math.max(0, bottom - top);
+        var visible = width > 40 && height > 40;
+
+        try { host.place(left, top, width, height, visible); } catch (e) {}
       }
-      function platScheduleReport() { if (platRaf) return; platRaf = requestAnimationFrame(function () { platRaf = 0; platReportRect(); }); }
+
+      function platScheduleReport() {
+        if (platRaf) return;
+        platRaf = requestAnimationFrame(function () {
+          platRaf = 0;
+          platReportRect();
+        });
+      }
+
       function platStartTracking() {
-        window.addEventListener('scroll', platScheduleReport, { passive: true, capture: true });
-        window.addEventListener('resize', platScheduleReport);
+        var box = byId('inBotPlatformBox');
+
+        if (!platTrackingStarted) {
+          window.addEventListener('scroll', platScheduleReport, { passive: true, capture: true });
+          window.addEventListener('resize', platScheduleReport);
+          platTrackingStarted = true;
+        }
+
+        if (box && !platRectObserver && window.ResizeObserver) {
+          platRectObserver = new ResizeObserver(platScheduleReport);
+          platRectObserver.observe(box);
+        }
+
         if (!platRectTimer) platRectTimer = setInterval(platReportRect, 400);
         platReportRect();
+      }
+
+      function openEmbeddedQuotex() {
+        if (!window.ShiblHost) return;
+        try { window.ShiblHost.show(); } catch (e) {}
+        platStartTracking();
       }
       var qxAsked = false, qxTrading = false, qxCount = 0, qxLast = '';
       async function qxCall(path, body) {
@@ -1167,7 +1225,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
       function qxNow() { return Date.now() / 1000 + (qxOffset || 0); }
       function updateClock() { setText('liveClock', qxOffset === null ? 'وقت المنصة غير متاح' : new Date(qxNow() * 1000).toLocaleTimeString('en-GB', { timeZone: 'UTC' })); }
       setInterval(updateClock, 1000);
-      document.addEventListener('click', function (e) { if (e.target.id !== 'qxEnter') return; if (window.ShiblHost && window.ShiblHost.full) window.ShiblHost.full(); else setText('qxScan', 'فتح المنصة داخل البوت يعمل في تطبيق الشبل فقط'); });
+      document.addEventListener('click', function (e) { if (e.target.id !== 'qxEnter') return; if (window.ShiblHost && window.ShiblHost.full) openEmbeddedQuotex(); else setText('qxScan', 'فتح المنصة داخل البوت يعمل في تطبيق الشبل فقط'); });
       setInterval(function () { if (qxOffset === null) return; var f = activeTimeframeMins * 60; setText('qxCandle', 'إغلاق الشمعة بعد ' + Math.ceil(f - qxNow() % f) + ' ث'); }, 1000);
       setTimeout(function () { ['btnStandardFile', 'btnOtcFile'].map(byId).concat(Array.from(document.querySelectorAll('.tf-btn'))).forEach(function (b) { if (b) { b.classList.remove('glass-btn-active'); b.classList.add('text-lux-muted'); } }); }, 0);
       function getAudioCtx() { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; if (!audioCtx) audioCtx = new C(); if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {}); return audioCtx; }
@@ -1882,7 +1940,7 @@ header.silver-frame{padding-top:6px;padding-bottom:6px}
   var go = document.createElement('button'); go.type = 'button'; go.textContent = 'الدخول إلى المنصة';
   go.className = 'w-full h-10 rounded-lg text-sm font-bold text-silver-bright'; go.style.cssText = 'border:2px solid #9aa3b2;background:linear-gradient(#232a35,#05070a)';
   go.onclick = function () {
-    if (window.ShiblHost && window.ShiblHost.full) window.ShiblHost.full();
+    if (window.ShiblHost && window.ShiblHost.full) openEmbeddedQuotex();
     else document.getElementById('scannerAnnouncement').textContent = 'نافذة المنصة تفتح داخل تطبيق الشبل على أندرويد فقط';
   };
   box.appendChild(go);
@@ -2247,7 +2305,7 @@ html body #candleProgressBar,html body #qxTradeBar{box-shadow:0 0 6px var(--qx,#
     $('qxWinInfo').textContent = !(src && src.width) ? 'بانتظار الاتصال بالمنصة…' : running ? 'المساح يفحص: ' + (q.pairs || []).length + ' زوج' : 'المساح متوقف';
   }
   $('wBack').onclick = function () { win.classList.remove('open'); clearInterval(timer); };
-  $('wOpen').onclick = function () { window.ShiblHost.full(); };
+  $('wOpen').onclick = function () { openEmbeddedQuotex(); };
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button'); if (!b || b.id === 'wOpen' || b.textContent.indexOf('الدخول إلى المنصة') === -1) return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -2271,7 +2329,7 @@ html body #qxChart{height:290px!important;min-height:290px!important;flex:0 0 29
     if (!(window.ShiblHost && window.ShiblHost.full)) return;  // browser: the bot's own window opens, nothing external
     e.preventDefault(); e.stopImmediatePropagation();
     if (window.ShiblHost && window.ShiblHost.full) {
-      window.ShiblHost.full();
+      openEmbeddedQuotex();
       var q = window.qxState || {};  // show the pair SHIBL is on as soon as the platform opens
       if (q.focus && window.ShiblHost.switchPair) window.ShiblHost.switchPair((q.names || {})[q.focus] || q.focus);
     }
