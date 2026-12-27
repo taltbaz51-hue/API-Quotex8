@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void full() { runOnUiThread(() -> openFull()); }
+        public void full() { runOnUiThread(() -> shiblView.evaluateJavascript("window.openPlatformInsideBotWindow&&window.openPlatformInsideBotWindow()", null)); }
 
         @JavascriptInterface
         public void show() { runOnUiThread(() -> showQuotex()); }
