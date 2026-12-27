@@ -1024,7 +1024,6 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         serverApiBase = serverApiBase || getShiblApiBase(); if (!serverApiBase) return;
         var st = await (await fetch(serverApiBase + '/api/bootstrap')).json();
         if (st.bridge_connected) { await window.connectServer(true); qxShowChart(); return; }
-        if (window.ShiblHost) { var w = window.ShiblHost; window.ShiblHost = null; try { qxShowChart(); } finally { window.ShiblHost = w; } return; }
         if (byId('qxPanel')) return;
         var p = document.createElement('div'); p.id = 'qxPanel';
         p.className = 'absolute inset-0 z-20 flex flex-col justify-center gap-3 p-6 bg-obsidian-void';

@@ -246,9 +246,9 @@ public class MainActivity extends Activity {
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         backButton = new android.widget.Button(this);
-        backButton.setText("العودة إلى البوت");
+        backButton.setText("خروج");
         backButton.setVisibility(View.GONE);
-        backButton.setOnClickListener(v -> closeFull());
+        backButton.setOnClickListener(v -> hideQuotex());
         quotexPanel.addView(backButton, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, dp(52)));
 
@@ -368,6 +368,13 @@ public class MainActivity extends Activity {
         );
         lp.leftMargin = left;
         lp.topMargin = top;
+
+        // Toolbar inside the box: exit button, then the bot's counters, then the platform.
+        FrameLayout.LayoutParams web = (FrameLayout.LayoutParams) quotexView.getLayoutParams();
+        web.topMargin = dp(110);
+        quotexView.setLayoutParams(web);
+        backButton.setVisibility(View.VISIBLE);
+        statusBar.setVisibility(View.VISIBLE);
 
         quotexPanel.setLayoutParams(lp);
         quotexPanel.bringToFront();
